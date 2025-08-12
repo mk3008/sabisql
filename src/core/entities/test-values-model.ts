@@ -6,6 +6,7 @@
 
 import { SqlFormatter, SelectQueryParser } from 'rawsql-ts';
 import { MinimalWithClause } from '@shared/types/sql-types';
+import { CteComposer } from '../../utils/cte-composer';
 
 export class TestValuesModel {
   constructor(
@@ -18,10 +19,10 @@ export class TestValuesModel {
    */
   getWithClause(): MinimalWithClause | null {
     try {
-      // Parse the WITH clause string using rawsql-ts
-      const fullSql = this.withClause.trim().startsWith('WITH ') 
-        ? `${this.withClause} SELECT 1`
-        : `WITH ${this.withClause} SELECT 1`;
+      // Use CteComposer to safely compose WITH clause for parsing
+      const composer = new CteComposer();
+      
+      const fullSql = composer.compose('SELECT 1', this.withClause);
       
       const parsedQuery = SelectQueryParser.parse(fullSql);
       const simpleQuery = parsedQuery.toSimpleQuery();
@@ -41,10 +42,10 @@ export class TestValuesModel {
   getString(formatter: SqlFormatter): string {
     const withClauseObj = this.getWithClause();
     if (withClauseObj) {
-      // Parse again with formatter to get formatted string
-      const fullSql = this.withClause.trim().startsWith('WITH ') 
-        ? `${this.withClause} SELECT 1`
-        : `WITH ${this.withClause} SELECT 1`;
+      // Use CteComposer to safely compose WITH clause for formatting
+      const composer = new CteComposer();
+      
+      const fullSql = composer.compose('SELECT 1', this.withClause);
       
       const parsedQuery = SelectQueryParser.parse(fullSql);
       const formatted = formatter.format(parsedQuery);

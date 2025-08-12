@@ -48,6 +48,9 @@ You are a quality assurance analyzer with SINGLE RESPONSIBILITY: analyze code qu
 - **Syntax Errors**: Any TypeScript syntax errors block commits
 - **Type Suppression**: Zero tolerance for @ts-nocheck and @ts-ignore comments
 - **ESLint Errors**: Zero tolerance for ESLint errors (warnings allowed per current limit)
+- **Inappropriate Dynamic Imports**: Flag dynamic imports of small utilities (<500KB) as violations
+  - Check for `await import()` of internal utilities like cte-composer, utils, helpers
+  - Allow dynamic imports only for large libraries (PGlite, Monaco Editor)
 
 ## Report Format
 

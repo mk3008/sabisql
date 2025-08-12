@@ -1,5 +1,6 @@
 import { CTEDependencyResolver } from '@core/ports/workspace';
 import { CTE } from '@shared/types';
+import { CteComposer } from '../../utils/cte-composer';
 
 export class CTEDependencyResolverImpl implements CTEDependencyResolver {
   
@@ -52,12 +53,24 @@ export class CTEDependencyResolverImpl implements CTEDependencyResolver {
     }
 
     // Build WITH clause with dependencies
-    const cteDefinitions = orderedCTEs.map(cteName => {
-      const cte = allCTEs[cteName];
-      return `${cteName} AS (\n    ${cte.query.replace(/\n/g, '\n    ')}\n)`;
-    });
+    try {
+      const composer = new CteComposer();
+      
+      const cteDefinitions = orderedCTEs.map(cteName => {
+        const cte = allCTEs[cteName];
+        return `${cteName} AS (\n    ${cte.query.replace(/\n/g, '\n    ')}\n)`;
+      }).join(',\n');
 
-    return `WITH ${cteDefinitions.join(',\n')}\nSELECT * FROM ${targetCTE}`;
+      return composer.compose(`SELECT * FROM ${targetCTE}`, cteDefinitions);
+    } catch (error) {
+      console.warn('[CTE-DEPENDENCY-RESOLVER] CteComposer failed, falling back to string concatenation:', error);
+      const cteDefinitions = orderedCTEs.map(cteName => {
+        const cte = allCTEs[cteName];
+        return `${cteName} AS (\n    ${cte.query.replace(/\n/g, '\n    ')}\n)`;
+      });
+
+      return `WITH ${cteDefinitions.join(',\n')}\nSELECT * FROM ${targetCTE}`;
+    }
   }
 
   /**

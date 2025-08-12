@@ -43,11 +43,13 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, o
 
   const renderTable = () => {
     const isError = status === 'failed' || (result as unknown as { error?: string })?.error;
+    const errorMessage = (result as unknown as { error?: { message?: string } | string })?.error;
     
     console.log('[DEBUG] renderTable check:', {
       hasResult: !!result,
       status,
       isError,
+      errorMessage,
       rowsCount: rows.length,
       rowsType: typeof rows,
       firstRow: rows[0]
@@ -55,8 +57,19 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, o
     
     if (!result || isError || !rows || rows.length === 0) {
       return (
-        <div className="text-center text-dark-text-muted py-8">
-          {status === 'completed' ? 'No data returned from query' : 'Query execution failed'}
+        <div className="text-left text-dark-text-muted py-4 px-4">
+          {isError && errorMessage ? (
+            <div className="space-y-2">
+              <div className="text-red-500 font-semibold">Query Execution Failed</div>
+              <pre className="text-xs whitespace-pre-wrap bg-dark-bg-secondary p-3 rounded border border-dark-border">
+                {typeof errorMessage === 'string' ? errorMessage : errorMessage?.message || 'Unknown error'}
+              </pre>
+            </div>
+          ) : status === 'completed' ? (
+            'No data returned from query'
+          ) : (
+            'Query execution failed'
+          )}
         </div>
       );
     }

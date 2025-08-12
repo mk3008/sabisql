@@ -15,6 +15,8 @@ interface WorkspaceState {
   readonly workspace: Workspace | null;
   readonly isLoading: boolean;
   readonly error: string | null;
+  readonly isCreating: boolean;
+  readonly createError: string | null;
 }
 
 interface EditorState {
@@ -48,7 +50,10 @@ type WorkspaceAction =
   | { type: 'WORKSPACE_LOADING' }
   | { type: 'WORKSPACE_LOADED'; payload: Workspace }
   | { type: 'WORKSPACE_ERROR'; payload: string }
-  | { type: 'WORKSPACE_CLEAR' };
+  | { type: 'WORKSPACE_CLEAR' }
+  | { type: 'WORKSPACE_CREATE_START' }
+  | { type: 'WORKSPACE_CREATE_SUCCESS'; payload: Workspace }
+  | { type: 'WORKSPACE_CREATE_ERROR'; payload: string };
 
 type EditorAction =
   | { type: 'EDITOR_SET_REF'; payload: editor.IStandaloneCodeEditor | null }
@@ -71,6 +76,8 @@ const initialAppState: AppState = {
     workspace: null,
     isLoading: false,
     error: null,
+    isCreating: false,
+    createError: null,
   },
   editor: {
     editorRef: null,
@@ -99,13 +106,45 @@ const workspaceReducer = (state: WorkspaceState, action: AppAction): WorkspaceSt
       return { ...state, isLoading: true, error: null };
     
     case 'WORKSPACE_LOADED':
-      return { workspace: action.payload, isLoading: false, error: null };
+      return { 
+        ...state, 
+        workspace: action.payload, 
+        isLoading: false, 
+        error: null 
+      };
     
     case 'WORKSPACE_ERROR':
       return { ...state, isLoading: false, error: action.payload };
     
     case 'WORKSPACE_CLEAR':
-      return { workspace: null, isLoading: false, error: null };
+      return { 
+        ...state, 
+        workspace: null, 
+        isLoading: false, 
+        error: null 
+      };
+
+    case 'WORKSPACE_CREATE_START':
+      return { 
+        ...state, 
+        isCreating: true, 
+        createError: null 
+      };
+
+    case 'WORKSPACE_CREATE_SUCCESS':
+      return {
+        ...state,
+        workspace: action.payload,
+        isCreating: false,
+        createError: null
+      };
+
+    case 'WORKSPACE_CREATE_ERROR':
+      return {
+        ...state,
+        isCreating: false,
+        createError: action.payload
+      };
     
     default:
       return state;
@@ -172,7 +211,7 @@ interface AppContextType {
   readonly dispatch: React.Dispatch<AppAction>;
 }
 
-const AppContext = createContext<AppContextType | undefined>(undefined);
+export const AppContext = createContext<AppContextType | undefined>(undefined);
 
 // ============================================================================
 // Provider Component

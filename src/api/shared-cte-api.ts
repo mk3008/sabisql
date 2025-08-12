@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { CteComposer } from '../utils/cte-composer';
 import path from 'path';
 import fs from 'fs';
 import { Logger } from '../utils/logging.js';
@@ -210,7 +211,19 @@ export class SharedCteApi {
       }
     });
     
-    return withClauses.length > 0 ? `WITH ${withClauses.join(', ')}` : '';
+    if (withClauses.length === 0) {
+      return '';
+    }
+    
+    try {
+      const composer = new CteComposer();
+      const result = composer.compose('SELECT 1', withClauses.join(', '));
+      // Extract just the WITH clause part
+      return result.replace(/\s+SELECT\s+1\s*$/i, '');
+    } catch (error) {
+      console.warn('[SHARED-CTE-API] CteComposer failed, falling back to string concatenation:', error);
+      return `WITH ${withClauses.join(', ')}`;
+    }
   }
 
   // 依存関係を再帰的に解決

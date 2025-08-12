@@ -84,6 +84,8 @@ export class WorkspaceEntity {
     public filterConditions: FilterConditionsEntity = new FilterConditionsEntity(), // rawsql-ts FilterConditions wrapper
     public modelFilterConditions: ModelFilterConditions = {}, // UI filter conditions for model display
     public useSchemaCollector: boolean = true, // Enable schema collector by default for table structure analysis
+    public expectedValues: string | null = null, // TSV format expected values for testing
+    public actualValues: string | null = null, // TSV format actual values for testing
     public created: string = new Date().toISOString(),
     public lastModified: string = new Date().toISOString()
   ) {}
@@ -305,7 +307,9 @@ export class WorkspaceEntity {
       new SqlFormatterEntity(), // formatter
       new FilterConditionsEntity(), // filterConditions
       {},  // modelFilterConditions
-      true // useSchemaCollector - default to true
+      true, // useSchemaCollector - default to true
+      null, // expectedValues
+      null  // actualValues
     );
 
     // Add all SQL models
@@ -611,6 +615,8 @@ export class WorkspaceEntity {
       this.filterConditions.clone(),
       { ...this.modelFilterConditions },
       this.useSchemaCollector,
+      this.expectedValues,
+      this.actualValues,
       this.created,
       this.lastModified
     );
@@ -629,6 +635,8 @@ export class WorkspaceEntity {
     filterConditions: ReturnType<FilterConditionsEntity['toJSON']>;
     modelFilterConditions: ModelFilterConditions;
     useSchemaCollector: boolean;
+    expectedValues: string | null;
+    actualValues: string | null;
     openedObjects: OpenedObject[];
     activeObjectId: string;
     layoutState: WorkspaceLayoutState;
@@ -645,6 +653,8 @@ export class WorkspaceEntity {
       filterConditions: this.filterConditions.toJSON(),
       modelFilterConditions: this.modelFilterConditions,
       useSchemaCollector: this.useSchemaCollector,
+      expectedValues: this.expectedValues,
+      actualValues: this.actualValues,
       openedObjects: this._openedObjects,
       activeObjectId: this._activeObjectId,
       layoutState: this._layoutState,
@@ -705,6 +715,8 @@ export class WorkspaceEntity {
       FilterConditionsEntity.fromJSON((data.filterConditions as Record<string, unknown>) || {}),
       (data.modelFilterConditions as ModelFilterConditions) || {},
       (data.useSchemaCollector as boolean) ?? true, // Default to true if not specified
+      (data.expectedValues as string | null) || null,
+      (data.actualValues as string | null) || null,
       data.created as string,
       data.lastModified as string
     );

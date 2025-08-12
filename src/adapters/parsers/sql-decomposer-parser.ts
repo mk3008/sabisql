@@ -9,7 +9,8 @@ import {
   SqlFormatter, 
   CTEDependencyAnalyzer,
   BinarySelectQuery,
-  SelectQuery
+  SelectQuery,
+  SqlComponent
 } from 'rawsql-ts';
 import { SqlParserPort } from '@core/usecases/sql-decomposer-usecase';
 import { CTEEntity } from '@core/entities/cte';
@@ -21,7 +22,7 @@ interface CommonTableLike {
       name?: string;
     };
   };
-  query?: unknown;
+  query?: SqlComponent;
 }
 
 interface SourceExpressionLike {
@@ -221,8 +222,6 @@ export class SqlDecomposerParser implements SqlParserPort {
       const formatter = new SqlFormatter();
       
       // The cte.query is a query object from rawsql-ts, format it
-      // Need to cast to proper SqlComponent type
-      // @ts-expect-error - cte.query is a valid SqlComponent from rawsql-ts
       const formatted = formatter.format(cte.query);
       return formatted.formattedSql;
     } catch (error) {

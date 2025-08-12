@@ -6,6 +6,7 @@
 import { WorkspaceEntity } from '@core/entities/workspace';
 import { SqlModelEntity, DynamicSqlResult } from '@core/entities/sql-model';
 import { TestValuesModel } from '@core/entities/test-values-model';
+import { CteComposer } from '../../utils/cte-composer';
 import { 
   hasQueryResultCapability,
   QueryResultBuilder,
@@ -99,11 +100,26 @@ const handleCteExecution = async (
     let executableSql = dynamicResult.formattedSql;
     
     // If the SQL doesn't start with WITH, it means it's a standalone CTE content
-    // We need to wrap it to make it executable
+    // We need to wrap it to make it executable using CteComposer
     if (!executableSql.toLowerCase().trim().startsWith('with')) {
-      const cteName = sqlModel.name;
-      executableSql = `WITH ${cteName} AS (\n${executableSql}\n)\nSELECT * FROM ${cteName}`;
-      console.log('[DEBUG] Wrapped standalone CTE with SELECT statement');
+      try {
+        const composer = new CteComposer();
+        const cteName = sqlModel.name;
+        
+        const cteDefinition = `${cteName} AS (
+${executableSql}
+)`;
+        executableSql = composer.compose(`SELECT * FROM ${cteName}`, cteDefinition);
+        console.log('[DEBUG] Wrapped standalone CTE with SELECT statement using CteComposer');
+      } catch (error) {
+        console.warn('[DEBUG] CteComposer failed, falling back to string concatenation:', error);
+        const cteName = sqlModel.name;
+        executableSql = `WITH ${cteName} AS (
+${executableSql}
+)
+SELECT * FROM ${cteName}`;
+        console.log('[DEBUG] Wrapped standalone CTE with SELECT statement (fallback)');
+      }
     }
     
     console.log('[DEBUG] Final executable SQL:', executableSql.substring(0, 200) + '...');
@@ -132,11 +148,37 @@ const handleCteExecution = async (
     const errorMessage = cteError instanceof Error ? cteError.message : 'CTE execution failed';
     console.log('[DEBUG] CTE getDynamicSql execution failed:', errorMessage);
     
+    // Try to get the SQL that was being executed
+    let attemptedSql = sql;
+    try {
+      const dynamicResult = await sqlModel.getDynamicSql(undefined, undefined, true, true);
+      attemptedSql = dynamicResult.formattedSql;
+    } catch {
+      // Use original SQL if we can't generate it
+    }
+    
+    // Provide detailed error information
+    const detailedError = `CTE execution failed: ${errorMessage}
+
+Attempted SQL:
+${attemptedSql}
+
+Error Details:
+- CTE Name: ${sqlModel.name}
+- CTE Type: ${sqlModel.type}
+- Has Dependencies: ${sqlModel.dependents.length > 0}
+- Dependencies: ${sqlModel.dependents.map(d => d.name).join(', ') || 'None'}
+
+Troubleshooting:
+1. Check if all referenced columns exist in the source tables/CTEs
+2. Verify that the CTE dependencies are properly defined
+3. For SELECT *, ensure the source table/CTE has all expected columns`;
+    
     return createErrorResult(
-      sql,
+      attemptedSql,
       {
         code: 'CTE_EXECUTION_FAILED',
-        message: `CTE execution failed: ${errorMessage}`,
+        message: detailedError,
         severity: 'error'
       }
     );

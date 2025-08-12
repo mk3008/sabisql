@@ -5,6 +5,7 @@ import { SqlDecomposerParser } from '../adapters/parsers/sql-decomposer-parser.j
 import { LocalStorageWorkspaceStorage } from '../storage/localstorage-workspace-storage.js';
 import * as Result from '../lib/functional/result.js';
 import * as Option from '../lib/functional/option.js';
+import { CteComposer } from '../utils/cte-composer.js';
 
 interface ValidationResult {
     type: 'main' | 'cte';
@@ -115,7 +116,6 @@ export class SqlValidatorApi {
                 
                 // Compose if CTE definitions exist
                 if (cteDefinitions.length > 0) {
-                    const { CteComposer } = await import('../utils/cte-composer.js');
                     const composer = new CteComposer();
                     const allCtes = cteDefinitions.join(',\n');
                     composedSql = composer.compose(mainQuery, allCtes);
@@ -183,7 +183,6 @@ export class SqlValidatorApi {
                     
                     // Compose if dependent CTEs exist
                     if (dependentCtes.length > 0) {
-                        const { CteComposer } = await import('../utils/cte-composer.js');
                         const composer = new CteComposer();
                         const allDependentCtes = dependentCtes.join(',\n');
                         // Add dummy SELECT to validate CTE as standalone SELECT query
@@ -418,7 +417,6 @@ export const validateCteWithDependenciesFunc = (
     // Compose SQL for validation
     let composedSql = cteContent.query;
     if (dependentCtes.length > 0) {
-        const { CteComposer } = await import('../utils/cte-composer.js');
         const composer = new CteComposer();
         const allDependentCtes = dependentCtes.join(',\n');
         const dummyQuery = `SELECT * FROM ${cteName}`;
@@ -508,7 +506,6 @@ export const validateMainQueryFunc = async (
             }
             
             if (cteDefinitions.length > 0) {
-                const { CteComposer } = await import('../utils/cte-composer.js');
                 const composer = new CteComposer();
                 const allCtes = cteDefinitions.join(',\n');
                 composedSql = composer.compose(mainQuery, allCtes);

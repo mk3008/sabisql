@@ -113,6 +113,10 @@ export function useMainContentState(): UseMainContentStateReturn {
       const model = tabModelMapRef.current.get(tabId);
       if (model) {
         model.updateEditorContent(content);
+        
+        // Also update workspace opened object to persist editor content across sessions
+        // Note: This would require workspace reference to be passed to the hook
+        // For now, the model's editorContent will be the source of truth
       }
     }
   }, []);
@@ -136,10 +140,22 @@ export function useMainContentState(): UseMainContentStateReturn {
   }, [activeTabId]);
   
   const setActiveTab = useCallback((tabId: string) => {
-    if (tabs.some(tab => tab.id === tabId)) {
+    const targetTab = tabs.find(tab => tab.id === tabId);
+    if (targetTab) {
+      // Before switching tabs, ensure the current active tab's content is synced with its model
+      if (activeTabId && activeTabId !== tabId) {
+        const currentActiveTab = tabs.find(tab => tab.id === activeTabId);
+        const currentModel = tabModelMapRef.current.get(activeTabId);
+        
+        if (currentActiveTab && currentModel) {
+          // Sync editor content to model without saving
+          currentModel.updateEditorContent(currentActiveTab.content);
+        }
+      }
+      
       setActiveTabId(tabId);
     }
-  }, [tabs]);
+  }, [tabs, activeTabId]);
   
   const saveTab = useCallback((tabId: string) => {
     const tab = tabs.find(t => t.id === tabId);
@@ -165,17 +181,20 @@ export function useMainContentState(): UseMainContentStateReturn {
     const tabId = `${model.type}-${model.name}`;
     const tabTitle = model.type === 'main' ? 'root' : model.name;
     
+    // Check if tab already exists - if so, preserve its current content
+    const existingTab = tabs.find(tab => tab.id === tabId);
+    
     const newTab: Tab = {
       id: tabId,
       title: tabTitle,
-      content: model.editorContent || model.sqlWithoutCte,
+      content: existingTab ? existingTab.content : model.editorContent,
       type: model.type as 'main' | 'cte',
-      isDirty: false
+      isDirty: existingTab ? existingTab.isDirty : model.hasUnsavedChanges
     };
     
     tabModelMapRef.current.set(tabId, model);
     addTab(newTab);
-  }, [addTab]);
+  }, [addTab, tabs]);
   
   const openTestValues = useCallback((workspace: WorkspaceEntity) => {
     if (!workspace.testValues) {
@@ -237,6 +256,10 @@ export function useMainContentState(): UseMainContentStateReturn {
         );
         
         if (model) {
+          // Restore editor content from opened object if it exists and differs from saved content
+          if (obj.content && obj.content !== model.sqlWithoutCte) {
+            model.updateEditorContent(obj.content);
+          }
           openSqlModel(model);
         }
       }

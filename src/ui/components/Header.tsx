@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { NewWorkspaceDialogV2 as NewWorkspaceDialog } from './NewWorkspaceDialogV2';
+import { NewWorkspaceWizard } from './NewWorkspaceWizard';
 import { FileOpenDialog } from './FileOpenDialog';
 import { FinalSqlDialog } from './FinalSqlDialog';
 import { WorkspaceEntity } from '@core/entities/workspace';
+import { useWorkspaceCreation } from '../hooks/useWorkspaceCreation';
 
 interface HeaderProps {
   onToggleLeftSidebar: () => void;
@@ -29,10 +30,28 @@ export const Header: React.FC<HeaderProps> = ({
   currentWorkspace,
   isDemo
 }) => {
-  const [showNewWorkspaceDialog, setShowNewWorkspaceDialog] = useState(false);
+  const [showNewWorkspaceWizard, setShowNewWorkspaceWizard] = useState(false);
   const [showFileOpenDialog, setShowFileOpenDialog] = useState(false);
   const [showFinalSqlDialog, setShowFinalSqlDialog] = useState(false);
   const [finalSqlData, setFinalSqlData] = useState({ sql: '', error: '', isLoading: false });
+
+  // Use workspace creation hook
+  const { createFromWizard, isCreating } = useWorkspaceCreation();
+
+  // Handle wizard completion
+  const handleWizardComplete = async (formData: any) => {
+    try {
+      const result = await createFromWizard(formData);
+      
+      if (result.success && result.workspaceEntity && onWorkspaceCreated) {
+        // Pass the WorkspaceEntity directly to the callback
+        onWorkspaceCreated(result.workspaceEntity);
+        setShowNewWorkspaceWizard(false);
+      }
+    } catch (error) {
+      console.error('Failed to create workspace from wizard:', error);
+    }
+  };
 
   // Handle View Final SQL
   const handleViewFinalSql = async () => {
@@ -101,11 +120,12 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex items-center gap-2">
         <div className="flex items-center bg-dark-hover rounded">
           <button
-            onClick={() => setShowNewWorkspaceDialog(true)}
+            onClick={() => setShowNewWorkspaceWizard(true)}
             className="px-3 py-1 bg-primary-600 text-white rounded-l hover:bg-primary-700 transition-colors text-sm font-medium"
             title="New Workspace"
+            disabled={isCreating}
           >
-            New
+            {isCreating ? 'Creating...' : 'New'}
           </button>
           <button
             onClick={() => setShowFileOpenDialog(true)}
@@ -146,10 +166,10 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Dialogs */}
-      <NewWorkspaceDialog
-        isOpen={showNewWorkspaceDialog}
-        onClose={() => setShowNewWorkspaceDialog(false)}
-        onWorkspaceCreated={onWorkspaceCreated}
+      <NewWorkspaceWizard
+        isOpen={showNewWorkspaceWizard}
+        onClose={() => setShowNewWorkspaceWizard(false)}
+        onComplete={handleWizardComplete}
       />
       
       <FileOpenDialog

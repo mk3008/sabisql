@@ -219,6 +219,9 @@ export const getSqlFormattingInfo = (sql: string): {
 export interface CreateWorkspaceParams {
   readonly name: string;
   readonly sql: string;
+  readonly expectedValues?: string;
+  readonly actualValues?: string;
+  readonly withClause?: string;
 }
 
 export interface WorkspaceCreationResult {
@@ -241,6 +244,19 @@ export const validateWorkspaceParams = (params: CreateWorkspaceParams): string[]
   
   if (params.name && params.name.trim().length > 100) {
     errors.push('Workspace name must be 100 characters or less');
+  }
+
+  // Validate TSV format for expected/actual values if provided
+  if (params.expectedValues && params.expectedValues.trim().length > 0) {
+    if (!isValidTsvFormat(params.expectedValues)) {
+      errors.push('Expected values must be in valid TSV format');
+    }
+  }
+
+  if (params.actualValues && params.actualValues.trim().length > 0) {
+    if (!isValidTsvFormat(params.actualValues)) {
+      errors.push('Actual values must be in valid TSV format');
+    }
   }
   
   return errors;
@@ -270,20 +286,46 @@ export const createWorkspace = async (params: CreateWorkspaceParams): Promise<Wo
   }
 
   try {
-    // Process SQL using functional composition
+    // Create formatter entity for use throughout the process
+    const formatter = new SqlFormatterEntity();
+    
+    // Process SQL using functional composition - WITH clause will be decomposed into CTEs
+    // Pass formatter to decomposer to ensure CTEs are properly formatted
     const decomposer = createSqlDecomposer();
-    const models = await decomposer.decomposeSql(params.sql, createWorkspaceFilename(params.name));
+    const models = await decomposer.decomposeSql(
+      params.sql, 
+      createWorkspaceFilename(params.name),
+      formatter  // Pass formatter to ensure CTEs are formatted
+    );
+    
+    // After decomposition, remove WITH clause from the main model's SQL
+    // The main model should only contain the root SELECT query
+    models.forEach(model => {
+      if (model.type === 'main') {
+        // Remove WITH clause from main model for display
+        const rootQuerySql = removeWithClause(model.sqlWithoutCte);
+        // Update the model's SQL directly
+        model.sqlWithoutCte = rootQuerySql;
+        model.editorContent = rootQuerySql;
+      }
+    });
+
+    // Create test values model from withClause if provided
+    const testValues = new TestValuesModel(params.withClause || '');
 
     // Create workspace entity using pure data transformation
     const workspace = new WorkspaceEntity(
       generateWorkspaceId(),
       params.name.trim(),
       createWorkspaceFilename(params.name),
-      models,
-      new TestValuesModel(''),
-      new SqlFormatterEntity(),
+      models,  // Models now have WITH clause removed from main model
+      testValues,
+      formatter,  // Use same formatter instance used for decomposition
       new FilterConditionsEntity(),
-      {} // metadata
+      {}, // modelFilterConditions
+      true, // useSchemaCollector
+      params.expectedValues || null, // expectedValues
+      params.actualValues || null    // actualValues
     );
 
     return workspace;
@@ -318,6 +360,107 @@ export const isValidSqlQuery = (sql: string): boolean =>
 
 export const sanitizeWorkspaceName = (name: string): string =>
   name.trim().replace(/[^a-zA-Z0-9-_\s]/g, '').substring(0, 100);
+
+// TSV format validation utility
+// Validates TSV data format (values only, no headers required)
+export const isValidTsvFormat = (tsvData: string): boolean => {
+  if (!tsvData || tsvData.trim().length === 0) {
+    return true; // Empty is valid
+  }
+
+  try {
+    const lines = tsvData.trim().split('\n');
+    if (lines.length === 0) return true;
+
+    // Check if all lines have the same number of tabs (consistent column count)
+    // Since headers are not required, we just ensure consistent formatting
+    const firstLineTabCount = (lines[0].match(/\t/g) || []).length;
+    
+    return lines.every(line => {
+      const tabCount = (line.match(/\t/g) || []).length;
+      return tabCount === firstLineTabCount;
+    });
+  } catch {
+    return false;
+  }
+};
+
+// Remove WITH clause from SQL query for root query display
+// The WITH clause will be restored during execution
+export const removeWithClause = (sql: string): string => {
+  if (!sql || sql.trim().length === 0) {
+    return sql;
+  }
+
+  const trimmedSql = sql.trim();
+  
+  // Remove leading comments to check for WITH clause
+  const lines = trimmedSql.split('\n');
+  let firstNonCommentLine = '';
+  for (const line of lines) {
+    const trimmedLine = line.trim();
+    if (!trimmedLine.startsWith('--') && trimmedLine.length > 0) {
+      firstNonCommentLine = trimmedLine;
+      break;
+    }
+  }
+  
+  // Check if SQL starts with WITH (case insensitive)
+  const withRegex = /^WITH\s*/i;
+  if (!withRegex.test(firstNonCommentLine)) {
+    return sql; // No WITH clause to remove
+  }
+
+  try {
+    // More robust approach: Look for the final SELECT that's not part of a CTE definition
+    
+    // Track parentheses depth
+    let parenDepth = 0;
+    let lastSelectIndex = -1;
+    
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const lineUpper = line.toUpperCase().trim();
+      
+      // Update parentheses depth
+      for (const char of line) {
+        if (char === '(') parenDepth++;
+        else if (char === ')') parenDepth--;
+      }
+      
+      // Check if we've found the main SELECT statement
+      // It should be at parentheses depth 0 and start with SELECT
+      if (parenDepth === 0 && lineUpper.startsWith('SELECT')) {
+        // Check if this is the final SELECT (not part of a CTE)
+        // Look ahead to see if there's a comma indicating more CTEs
+        const remainingText = lines.slice(i).join('\n').trim();
+        
+        // If the SELECT is followed by FROM (possibly on next lines), it's likely the main query
+        // Or if it's the last statement or ends with semicolon
+        if (remainingText.toUpperCase().includes('FROM') || 
+            remainingText.endsWith(';') || 
+            i === lines.length - 1) {
+          lastSelectIndex = i;
+          break;
+        }
+      }
+    }
+    
+    if (lastSelectIndex >= 0) {
+      // Return everything from the final SELECT onwards
+      const rootSql = lines.slice(lastSelectIndex).join('\n').trim();
+      return rootSql;
+    }
+
+    // If we couldn't parse it properly, return the original SQL
+    console.warn('Unable to remove WITH clause from SQL, returning original');
+    return sql;
+    
+  } catch (error) {
+    console.warn('Error removing WITH clause:', error);
+    return sql; // Return original SQL if parsing fails
+  }
+};
 
 // Composition helpers
 export const pipe = <T>(...fns: Array<(arg: T) => T>) => (value: T): T =>

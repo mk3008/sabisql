@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { CteComposer } from '../utils/cte-composer';
 import { Logger } from '../utils/logging.js';
 import { FileBasedSharedCteApi } from './file-based-shared-cte-api.js';
 import { SelectQueryParser, QueryFlowDiagramGenerator } from 'rawsql-ts';
@@ -126,8 +127,17 @@ export class QueryExecutorApi {
         return originalSql;
       }
 
-      // Create complete WITH clause
-      const withClause = `WITH ${withClauses.join(',\n')}`;
+      // Create complete WITH clause using CteComposer
+      let withClause: string;
+      try {
+        const composer = new CteComposer();
+        withClause = composer.compose('SELECT 1', withClauses.join(',\n'));
+        // Extract just the WITH clause part
+        withClause = withClause.replace(/\s+SELECT\s+1\s*$/i, '');
+      } catch (error) {
+        console.warn('[QUERY-EXECUTOR-API] CteComposer failed, falling back to string concatenation:', error);
+        withClause = `WITH ${withClauses.join(',\n')}`;
+      }
 
       // Check if original SQL already has WITH clause
       let composedSql: string;
@@ -661,9 +671,15 @@ export const composeSqlWithSharedCtesFunc = (
       return originalSql;
     }
     
-    // Create composed SQL with WITH clause
-    const withClause = `WITH ${cteDefinitions.join(',\n')}`;
-    return `${withClause}\n${originalSql}`;
+    // Create composed SQL with WITH clause using CteComposer
+    try {
+      const composer = new CteComposer();
+      return composer.compose(originalSql, cteDefinitions.join(',\n'));
+    } catch (error) {
+      console.warn('[QUERY-EXECUTOR-API] CteComposer failed, falling back to string concatenation:', error);
+      const withClause = `WITH ${cteDefinitions.join(',\n')}`;
+      return `${withClause}\n${originalSql}`;
+    }
   });
 };
 
