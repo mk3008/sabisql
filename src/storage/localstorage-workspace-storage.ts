@@ -27,7 +27,7 @@ function isValidWorkspaceData(data: unknown): data is {
 
 export class LocalStorageWorkspaceStorage implements WorkspaceStorageInterface {
   private logger: Logger;
-  private readonly STORAGE_KEY = 'zosql_workspace';
+  private readonly STORAGE_KEY = 'sabisql_workspace';
   private readonly VERSION = '1.0.0';
 
   constructor() {

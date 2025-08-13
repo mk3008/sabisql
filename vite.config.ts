@@ -34,7 +34,7 @@ export default defineConfig(({ command, mode }) => {
         }
       }
     ],
-    base: isGitHubPages ? '/zosql/' : '/',
+    base: isGitHubPages ? '/sabisql/' : '/',
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

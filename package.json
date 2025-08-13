@@ -1,5 +1,5 @@
 {
-  "name": "zosql",
+  "name": "sabisql",
   "version": "1.0.0",
   "description": "SQL decomposition and composition tool using CTE-based modularization",
   "type": "module",

@@ -15,9 +15,9 @@ import { WorkspaceEntity } from '@core/entities/workspace';
  * LocalStorage keys for workspace data
  */
 const STORAGE_KEYS = {
-  WORKSPACES: 'zosql_workspaces',
-  WORKSPACE_INDEX: 'zosql_workspace_index',
-  WORKSPACE_METADATA: 'zosql_workspace_metadata'
+  WORKSPACES: 'sabisql_workspaces',
+  WORKSPACE_INDEX: 'sabisql_workspace_index',
+  WORKSPACE_METADATA: 'sabisql_workspace_metadata'
 } as const;
 
 /**

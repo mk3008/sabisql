@@ -1,13 +1,13 @@
-# zosql
+# sabisql
 
-**[🚀 Live Site](https://mk3008.github.io/zosql)** | **[🎮 Demo Mode](https://mk3008.github.io/zosql/#demo)**
+**[🚀 Live Site](https://mk3008.github.io/sabisql)** | **[🎮 Demo Mode](https://mk3008.github.io/sabisql/#demo)**
 
 > **Live Site**: Start with a blank workspace, upload your SQL files  
 > **Demo Mode**: Try pre-loaded sample data and queries
 
 ## Overview
 
-zosql is a powerful SQL debugging tool that supports decomposition and composition of SQL statements. It provides a modularized SQL development environment for efficiently developing and testing complex SQL statements with CTEs (Common Table Expressions).
+sabisql is a powerful SQL debugging tool that supports decomposition and composition of SQL statements. It provides a modularized SQL development environment for efficiently developing and testing complex SQL statements with CTEs (Common Table Expressions).
 
 ## Features
 
@@ -20,7 +20,7 @@ zosql is a powerful SQL debugging tool that supports decomposition and compositi
 
 ## Demo Mode Usage
 
-To try zosql with sample data, visit the **[Demo Mode](https://mk3008.github.io/zosql/#demo)** which provides a pre-configured workspace with sample tables and queries. Follow these steps to explore the features:
+To try sabisql with sample data, visit the **[Demo Mode](https://mk3008.github.io/sabisql/#demo)** which provides a pre-configured workspace with sample tables and queries. Follow these steps to explore the features:
 
 ### 1. Try Query Execution
 

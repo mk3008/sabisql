@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
         
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-bold text-dark-text-white">
-            {isDemo ? 'zosql[demo]' : 'zosql'}
+            {isDemo ? 'sabisql[demo]' : 'sabisql'}
           </h1>
           <span className="text-xs text-dark-text-secondary">v1.2</span>
         </div>

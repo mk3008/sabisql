@@ -1,13 +1,13 @@
-# zosql
+# sabisql
 
-**[🚀 ライブサイト](https://mk3008.github.io/zosql)** | **[🎮 デモモード](https://mk3008.github.io/zosql/#demo)**
+**[🚀 ライブサイト](https://mk3008.github.io/sabisql)** | **[🎮 デモモード](https://mk3008.github.io/sabisql/#demo)**
 
 > **ライブサイト**: 空のワークスペースから開始、SQLファイルをアップロード  
 > **デモモード**: 事前設定されたサンプルデータとクエリを試用
 
 ## 概要
 
-zosqlは、SQL文の分解・構成を支援するSQLデバッグツールです。複雑なCTE（Common Table Expression）を含むSQL文を効率的に開発・テストできるモジュラー化されたSQL開発環境を提供します。
+sabisqlは、SQL文の分解・構成を支援するSQLデバッグツールです。複雑なCTE（Common Table Expression）を含むSQL文を効率的に開発・テストできるモジュラー化されたSQL開発環境を提供します。
 
 ## 特徴
 

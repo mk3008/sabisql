@@ -5,7 +5,7 @@
 
 import { FormatterStoragePort, FormatterConfig } from '@core/usecases/formatter-manager';
 
-const STORAGE_KEY = 'zosql-formatter-config';
+const STORAGE_KEY = 'sabisql-formatter-config';
 
 export class FormatterConfigStorage implements FormatterStoragePort {
   /**

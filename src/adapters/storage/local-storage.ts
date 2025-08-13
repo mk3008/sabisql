@@ -2,7 +2,7 @@ import { WorkspaceRepository } from '@core/ports/workspace';
 import { Workspace } from '@shared/types';
 
 export class LocalStorageWorkspaceRepository implements WorkspaceRepository {
-  private readonly STORAGE_KEY = 'zosql_workspace_v2';
+  private readonly STORAGE_KEY = 'sabisql_workspace_v2';
   private readonly VERSION = '2.0.0';
 
   async findById(_id: string): Promise<Workspace | null> {
@@ -74,7 +74,7 @@ export class LocalStorageWorkspaceRepository implements WorkspaceRepository {
   // Check if storage is available
   static isAvailable(): boolean {
     try {
-      const test = '__zosql_storage_test__';
+      const test = '__sabisql_storage_test__';
       localStorage.setItem(test, test);
       localStorage.removeItem(test);
       return true;

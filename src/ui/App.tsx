@@ -24,7 +24,7 @@ export const App: React.FC = () => {
   
   // Update page title for demo mode
   React.useEffect(() => {
-    document.title = forceDemo ? 'zosql[demo]' : 'zosql';
+    document.title = forceDemo ? 'sabisql[demo]' : 'sabisql';
   }, [forceDemo]);
   
   return (

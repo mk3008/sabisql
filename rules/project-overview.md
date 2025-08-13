@@ -1,10 +1,10 @@
-# Project Overview - zosql
+# Project Overview - sabisql
 
-Overview of the zosql project, goals, and technical stack.
+Overview of the sabisql project, goals, and technical stack.
 
 ## Project Description
 
-**zosql** is a SQL decomposition and composition tool for debugging and modularizing Complex Common Table Expressions (CTEs). Deployed as a static React SPA on GitHub Pages with WASM Postgres for in-browser SQL execution.
+**sabisql** is a SQL decomposition and composition tool for debugging and modularizing Complex Common Table Expressions (CTEs). Deployed as a static React SPA on GitHub Pages with WASM Postgres for in-browser SQL execution.
 
 ### Key Features
 - **CTE Decomposition**: Break down complex SQL queries into testable units
@@ -51,7 +51,7 @@ VS Code with TypeScript extension
 ```bash
 # Clone and install
 git clone <repository>
-cd zosql
+cd sabisql
 npm install
 
 # Development
