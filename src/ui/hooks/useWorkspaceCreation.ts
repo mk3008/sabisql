@@ -36,8 +36,7 @@ export const useWorkspaceCreation = () => {
       const workspaceEntity = await createWorkspace(params);
       
       // Return the WorkspaceEntity directly for UI use
-      const workspace = workspaceEntity.toWorkspaceInterface();
-      createWorkspaceSuccess(workspace);
+      createWorkspaceSuccess(workspaceEntity);
       
       return { success: true, workspaceEntity };
     } catch (error) {

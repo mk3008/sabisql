@@ -6,6 +6,10 @@
 import { useContext } from 'react';
 import { AppContext } from '../context/AppContext';
 import type { AppState, AppAction } from '../context/AppContext';
+import { WorkspaceEntity } from '@core/entities/workspace';
+import type { editor } from 'monaco-editor';
+
+type UIState = AppState['ui'];
 
 interface AppContextType {
   readonly state: AppState;
@@ -40,7 +44,7 @@ export const useWorkspace = () => {
     createError: state.workspace.createError,
     
     // Actions
-    loadWorkspace: (workspace: any) => 
+    loadWorkspace: (workspace: WorkspaceEntity) => 
       dispatch({ type: 'WORKSPACE_LOADED', payload: workspace }),
     
     setLoading: () => 
@@ -55,7 +59,7 @@ export const useWorkspace = () => {
     startCreateWorkspace: () => 
       dispatch({ type: 'WORKSPACE_CREATE_START' }),
     
-    createWorkspaceSuccess: (workspace: any) => 
+    createWorkspaceSuccess: (workspace: WorkspaceEntity) => 
       dispatch({ type: 'WORKSPACE_CREATE_SUCCESS', payload: workspace }),
     
     createWorkspaceError: (error: string) => 
@@ -76,7 +80,7 @@ export const useEditor = () => {
     cursorPosition: state.editor.cursorPosition,
     
     // Actions
-    setEditorRef: (ref: any) => 
+    setEditorRef: (ref: editor.IStandaloneCodeEditor | null) => 
       dispatch({ type: 'EDITOR_SET_REF', payload: ref }),
     
     updateContent: (content: string) => 
@@ -109,7 +113,7 @@ export const useUI = () => {
     updatePanelSize: (panel: string, size: number) => 
       dispatch({ 
         type: 'UI_UPDATE_PANEL_SIZE', 
-        payload: { panel: panel as any, size } 
+        payload: { panel: panel as keyof UIState['panelSizes'], size } 
       }),
   };
 };

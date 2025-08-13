@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { NewWorkspaceWizard } from './NewWorkspaceWizard';
+import { NewWorkspaceWizard, WizardFormData } from './NewWorkspaceWizard';
 import { FileOpenDialog } from './FileOpenDialog';
 import { FinalSqlDialog } from './FinalSqlDialog';
 import { WorkspaceEntity } from '@core/entities/workspace';
@@ -39,7 +39,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { createFromWizard, isCreating } = useWorkspaceCreation();
 
   // Handle wizard completion
-  const handleWizardComplete = async (formData: any) => {
+  const handleWizardComplete = async (formData: WizardFormData) => {
     try {
       const result = await createFromWizard(formData);
       

@@ -2,7 +2,7 @@ import React from 'react';
 import { Layout } from './components/Layout';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { EditorProvider } from './context/EditorContext';
-import { AppProvider } from './context/AppContext';
+import { AppProvider } from './context/AppProvider';
 
 export const App: React.FC = () => {
   // Check for demo mode using hash-based routing or query parameters

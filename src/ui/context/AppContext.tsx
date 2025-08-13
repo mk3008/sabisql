@@ -3,8 +3,8 @@
  * Functional programming approach with combined reducers
  */
 
-import React, { createContext, useReducer, useMemo } from 'react';
-import type { Workspace } from '@shared/types';
+import React, { createContext } from 'react';
+import { WorkspaceEntity } from '@core/entities/workspace';
 import type { editor } from 'monaco-editor';
 
 // ============================================================================
@@ -12,7 +12,7 @@ import type { editor } from 'monaco-editor';
 // ============================================================================
 
 interface WorkspaceState {
-  readonly workspace: Workspace | null;
+  readonly workspace: WorkspaceEntity | null;
   readonly isLoading: boolean;
   readonly error: string | null;
   readonly isCreating: boolean;
@@ -48,11 +48,11 @@ export interface AppState {
 
 type WorkspaceAction =
   | { type: 'WORKSPACE_LOADING' }
-  | { type: 'WORKSPACE_LOADED'; payload: Workspace }
+  | { type: 'WORKSPACE_LOADED'; payload: WorkspaceEntity }
   | { type: 'WORKSPACE_ERROR'; payload: string }
   | { type: 'WORKSPACE_CLEAR' }
   | { type: 'WORKSPACE_CREATE_START' }
-  | { type: 'WORKSPACE_CREATE_SUCCESS'; payload: Workspace }
+  | { type: 'WORKSPACE_CREATE_SUCCESS'; payload: WorkspaceEntity }
   | { type: 'WORKSPACE_CREATE_ERROR'; payload: string };
 
 type EditorAction =
@@ -71,7 +71,7 @@ export type AppAction = WorkspaceAction | EditorAction | UIAction;
 // Initial State
 // ============================================================================
 
-const initialAppState: AppState = {
+export const initialAppState: AppState = {
   workspace: {
     workspace: null,
     isLoading: false,
@@ -196,7 +196,7 @@ const uiReducer = (state: UIState, action: AppAction): UIState => {
 };
 
 // Combined reducer using functional composition
-const appReducer = (state: AppState, action: AppAction): AppState => ({
+export const appReducer = (state: AppState, action: AppAction): AppState => ({
   workspace: workspaceReducer(state.workspace, action),
   editor: editorReducer(state.editor, action),
   ui: uiReducer(state.ui, action),
@@ -212,43 +212,3 @@ interface AppContextType {
 }
 
 export const AppContext = createContext<AppContextType | undefined>(undefined);
-
-// ============================================================================
-// Provider Component
-// ============================================================================
-
-interface AppProviderProps {
-  children: React.ReactNode;
-  initialState?: Partial<AppState>;
-}
-
-export const AppProvider: React.FC<AppProviderProps> = ({ 
-  children, 
-  initialState: customInitialState 
-}) => {
-  // Merge custom initial state with defaults
-  const mergedInitialState = useMemo(() => ({
-    ...initialAppState,
-    ...customInitialState,
-    workspace: { ...initialAppState.workspace, ...customInitialState?.workspace },
-    editor: { ...initialAppState.editor, ...customInitialState?.editor },
-    ui: { ...initialAppState.ui, ...customInitialState?.ui },
-  }), [customInitialState]);
-
-  const [state, dispatch] = useReducer(appReducer, mergedInitialState);
-
-  // Memoize context value
-  const contextValue = useMemo(() => ({
-    state,
-    dispatch,
-  }), [state]);
-
-  return (
-    <AppContext.Provider value={contextValue}>
-      {children}
-    </AppContext.Provider>
-  );
-};
-
-// NOTE: All hooks removed to avoid fast-refresh warnings
-// This file exports only the Provider component and types
