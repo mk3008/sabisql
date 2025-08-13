@@ -34,7 +34,7 @@ export interface ModelFilterConditions {
 export interface OpenedObject {
   id: string;
   title: string;
-  type: 'main' | 'cte' | 'values' | 'formatter' | 'condition';
+  type: 'main' | 'cte' | 'values' | 'formatter' | 'condition' | 'origin';
   content: string;
   isDirty: boolean;
   modelEntity?: SqlModelEntity;
@@ -283,7 +283,7 @@ export class WorkspaceEntity {
     this.openObject({
       id: model.name,
       title: model.name,
-      type: model.type as 'main' | 'cte',
+      type: model.type as 'main' | 'cte' | 'origin',
       content: model.sqlWithoutCte,
       isDirty: false,
       modelEntity: model
@@ -340,7 +340,7 @@ export class WorkspaceEntity {
   /**
    * Remove a SQL model from the workspace
    */
-  removeSqlModel(name: string, type: 'main' | 'cte'): boolean {
+  removeSqlModel(name: string, type: 'main' | 'cte' | 'origin'): boolean {
     const initialLength = this.sqlModels.length;
     this.sqlModels = this.sqlModels.filter(m => !(m.name === name && m.type === type));
     
@@ -354,7 +354,7 @@ export class WorkspaceEntity {
   /**
    * Get SQL model by name and type
    */
-  getSqlModel(name: string, type: 'main' | 'cte'): SqlModelEntity | null {
+  getSqlModel(name: string, type: 'main' | 'cte' | 'origin'): SqlModelEntity | null {
     return this.sqlModels.find(m => m.name === name && m.type === type) || null;
   }
 
@@ -698,6 +698,14 @@ export class WorkspaceEntity {
       created: this.created,
       lastModified: this.lastModified
     };
+  }
+
+  /**
+   * Get the original query (before WITH clause decomposition)
+   */
+  getOriginalQuery(): string {
+    const mainModel = this.getMainModels()[0];
+    return mainModel?.originalSql || mainModel?.sqlWithoutCte || '';
   }
 
   /**

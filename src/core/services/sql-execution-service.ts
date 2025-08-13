@@ -20,8 +20,9 @@ export interface SqlExecutionParams {
   readonly sql: string;
   readonly workspace: WorkspaceEntity | null;
   readonly sqlModel: SqlModelEntity | null;
-  readonly tabType?: 'main' | 'cte' | 'values' | 'formatter' | 'condition';
+  readonly tabType?: 'main' | 'cte' | 'values' | 'formatter' | 'condition' | 'origin';
   readonly timeout?: number;
+  readonly skipCteComposition?: boolean; // Skip CTE composition for origin queries
 }
 
 export interface SqlExecutionContext {
@@ -190,8 +191,41 @@ const handleRegularExecution = async (
   params: SqlExecutionParams,
   startTime: number
 ): Promise<QueryExecutionResult> => {
-  const { sqlModel, workspace, sql, tabType } = params;
+  const { sqlModel, workspace, sql, tabType, skipCteComposition } = params;
   let dynamicResult: DynamicSqlResult | null = null;
+
+  // Handle origin execution with data composition only
+  if (skipCteComposition || tabType === 'origin') {
+    console.log('[DEBUG] Executing origin query with data composition only');
+    
+    // Get test values for data composition
+    const testValues = getTestValues(workspace);
+    let executableSql = sql;
+    
+    // Apply data composition if test values exist
+    if (testValues && typeof testValues !== 'string' && testValues.withClause) {
+      try {
+        const composer = new CteComposer();
+        executableSql = composer.compose(sql, testValues.withClause);
+        console.log('[DEBUG] Origin query composed with test data');
+      } catch (error) {
+        console.warn('[DEBUG] Failed to compose origin with test data, using original SQL');
+      }
+    }
+    
+    // Execute directly with PGlite
+    const result = await executeSqlWithPGlite(executableSql);
+    const endTime = performance.now();
+    
+    return createSuccessResult(
+      executableSql,
+      result.rows,
+      [], // columns metadata - empty for origin execution
+      { 
+        executionTimeMs: endTime - startTime
+      }
+    );
+  }
 
   // If we have a model, use dynamic SQL generation
   if (sqlModel) {

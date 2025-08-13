@@ -122,6 +122,31 @@ export const SqlModelsList: React.FC<SqlModelsListProps> = ({
             })}
           </div>
           
+          {/* Origin Query - Original query without WITH clause removal */}
+          <div className="mt-2">
+            <div
+              onClick={() => {
+                if (mainModels[0]) {
+                  // Create a pseudo model for origin that reuses main model's structure
+                  const originModel = { ...mainModels[0], name: 'origin', type: 'origin' as const };
+                  onModelClick?.(originModel as SqlModelEntity);
+                }
+              }}
+              className={`
+                p-2 cursor-pointer relative
+                ${!selectionState.isValuesTabActive && selectionState.selectedModelName === 'origin'
+                  ? 'bg-dark-hover text-dark-text-white border-l-2 border-primary-600' 
+                  : 'hover:bg-dark-hover text-dark-text-primary'
+                }
+              `}
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-xs">📋</span>
+                <span className="text-sm font-medium">*origin</span>
+              </div>
+            </div>
+          </div>
+          
           {/* Values Test Data - under Main Query */}
           <div className="mt-2">
             <div

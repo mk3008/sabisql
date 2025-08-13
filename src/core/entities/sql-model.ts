@@ -22,8 +22,8 @@ export interface DynamicSqlResult {
 }
 
 export interface SqlModel {
-  /** Type of SQL model - main query or CTE */
-  type: 'main' | 'cte';
+  /** Type of SQL model - main query, CTE, or origin */
+  type: 'main' | 'cte' | 'origin';
   
   /** Name of the model - file name for main, CTE name for CTEs */
   name: string;
@@ -48,7 +48,7 @@ export class SqlModelEntity implements SqlModel, QueryResultCapable {
   public editorContent: string;
 
   constructor(
-    public type: 'main' | 'cte',
+    public type: 'main' | 'cte' | 'origin',
     public name: string,
     public sqlWithoutCte: string,
     public dependents: SqlModelEntity[] = [],
@@ -314,7 +314,7 @@ ${dep.sqlWithoutCte}
    * Convert to plain object (for serialization)
    */
   toJSON(): {
-    type: 'main' | 'cte';
+    type: 'main' | 'cte' | 'origin';
     name: string;
     sqlWithoutCte: string;
     dependents: string[]; // Store as names for serialization
@@ -337,7 +337,7 @@ ${dep.sqlWithoutCte}
    */
   static fromJSON(data: Record<string, unknown>, formatter?: SqlFormatter): SqlModelEntity {
     return new SqlModelEntity(
-      data.type as 'main' | 'cte',
+      data.type as 'main' | 'cte' | 'origin',
       data.name as string,
       data.sqlWithoutCte as string,
       [], // Dependencies will be resolved later

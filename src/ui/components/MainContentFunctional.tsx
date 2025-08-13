@@ -23,7 +23,7 @@ export interface MainContentRef {
   openFormatterTab: () => void;
   openConditionTab: () => void;
   getCurrentSql: () => string;
-  openSqlModel: (name: string, sql: string, type: 'main' | 'cte', modelEntity?: SqlModelEntity) => void;
+  openSqlModel: (name: string, sql: string, type: 'main' | 'cte' | 'origin', modelEntity?: SqlModelEntity) => void;
   setCurrentModelEntity: (model: SqlModelEntity) => void;
   clearAllTabs: () => void;
   runStaticAnalysis: () => void;
@@ -202,14 +202,17 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
       }
     },
     getCurrentSql: () => state.activeTab?.content || '',
-    openSqlModel: (name: string, sql: string, type: 'main' | 'cte', modelEntity?: SqlModelEntity) => {
+    openSqlModel: (name: string, sql: string, type: 'main' | 'cte' | 'origin', modelEntity?: SqlModelEntity) => {
       if (modelEntity) {
         state.openSqlModel(modelEntity);
       } else {
+        // Special handling for origin tab title
+        const title = name === 'origin' ? '*origin' : name;
+        
         state.addTab({
           id: name,
-          title: name,
-          type,
+          title: title,
+          type: type,
           content: sql,
           isDirty: false
         });
@@ -351,6 +354,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
   const getTabIcon = (tabType: string): string => {
     switch (tabType) {
       case 'main': return '📄';
+      case 'origin': return '📋';
       case 'cte': return '🔗';
       case 'values': return '📊';
       case 'formatter': return '🔧';
@@ -359,9 +363,10 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
     }
   };
   
-  const getTabTitle = (tab: { title: string; type: string }): string => {
+  const getTabTitle = (tab: { title: string; type: string; id?: string }): string => {
     switch (tab.type) {
       case 'main': return '*root';
+      case 'origin': return '*origin';
       case 'values': return '*data';
       default: return tab.title;
     }

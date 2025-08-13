@@ -66,7 +66,29 @@ export function useMainContentExecution(): UseMainContentExecutionReturn {
       // Get the model for the active tab
       const model = tabModelMap.get(activeTab.id);
       
-      if (activeTab.type === 'main' || activeTab.type === 'cte') {
+      if (activeTab.type === 'origin') {
+        // Special handling for origin tab - uses original query with data composition only
+        // Create execution parameters for origin - no CTE composition, only data composition
+        const executionParams = {
+          sql: activeTab.content,
+          workspace,
+          sqlModel: null, // No model for origin
+          tabType: 'origin' as const,
+          skipCteComposition: true // Skip CTE composition for origin
+        };
+        
+        // Execute using service function
+        const result = await executeSqlSafely(executionParams);
+        
+        if (result.status === 'completed' && result.errors.length === 0) {
+          onSuccess(result);
+          onSqlExecuted?.(activeTab.content);
+        } else {
+          const errorMessage = result.errors[0]?.message || 'Query execution failed';
+          onError(errorMessage);
+        }
+      } else if (activeTab.type === 'main' || activeTab.type === 'cte') {
+        // Regular model handling
         if (!model) {
           onError('No SQL model found for tab');
           return;
@@ -121,7 +143,7 @@ export function useMainContentExecution(): UseMainContentExecutionReturn {
             sql: model.editorContent || model.sqlWithoutCte,
             workspace,
             sqlModel: model,
-            tabType: model.type as 'main' | 'cte'
+            tabType: model.type as 'main' | 'cte' | 'origin'
           };
           
           console.log('[DEBUG] Parameters created, executing service...');
@@ -161,7 +183,7 @@ export function useMainContentExecution(): UseMainContentExecutionReturn {
     onSuccess: (formattedSql: string) => void,
     onError: (error: string) => void
   ) => {
-    if (!activeTab || activeTab.type !== 'main' && activeTab.type !== 'cte') {
+    if (!activeTab || (activeTab.type !== 'main' && activeTab.type !== 'cte' && activeTab.type !== 'origin')) {
       onError('No SQL tab active');
       return;
     }

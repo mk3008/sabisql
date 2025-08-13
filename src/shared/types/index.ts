@@ -52,7 +52,7 @@ export interface UIState {
 export interface Tab {
   id: string;
   title: string;
-  type: 'main' | 'cte' | 'values' | 'formatter' | 'condition';
+  type: 'main' | 'cte' | 'values' | 'formatter' | 'condition' | 'origin';
   content: string;
   isDirty: boolean;
   cteName?: string;

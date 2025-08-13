@@ -73,7 +73,23 @@ export const Layout: React.FC<LayoutProps> = ({ forceDemo }) => {
   const handleModelClick = (model: SqlModelEntity) => {
     DebugLogger.debug('Layout', 'handleModelClick called for model:', model.name);
     DebugLogger.debug('Layout', 'Current state - selectedModelName:', selectedModelName, 'activeTabId:', activeTabId);
-    // Update both states synchronously to prevent flicker
+    
+    // Handle special origin case
+    if (model.name === 'origin') {
+      // Update both states synchronously to prevent flicker
+      setSelectedModelName('origin');
+      setActiveTabId('origin');
+      
+      // Get original query from workspace
+      const originalQuery = currentWorkspace?.getOriginalQuery() || '';
+      
+      if (mainContentRef.current) {
+        mainContentRef.current.openSqlModel('origin', originalQuery, 'origin');
+      }
+      return;
+    }
+    
+    // Regular model handling
     setSelectedModelName(model.name);
     setActiveTabId(model.name);
     DebugLogger.debug('Layout', 'State updated - selectedModelName:', model.name, 'activeTabId:', model.name);
