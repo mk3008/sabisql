@@ -32,7 +32,8 @@ You are a quality assurance analyzer with SINGLE RESPONSIBILITY: analyze code qu
 
 ### Future Sub-Agents (Not Yet Implemented)
 - typescript-strict-check, eslint-warning-check, import-dependency-check
-- file-size-check, naming-convention-check, test-coverage-check
+- **file-size-check** (rules at `rules/file-size-limits.md`): React components max 300 lines, general files max 500 lines
+- naming-convention-check, test-coverage-check
 - bundle-size-check, security-pattern-check
 
 ## Execution Strategy - ANALYSIS ONLY

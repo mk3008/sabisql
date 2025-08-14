@@ -27,6 +27,16 @@ if (!data) {
 
 **Enforcement**: Missing justification = automatic code rejection.
 
+## File Size Management During Development
+
+### Early Detection Pattern
+**Why**: Catching file size issues early prevents expensive refactoring later  
+**How**: Monitor line count during development, start refactoring at 250 lines (before hitting limits)
+
+### Progressive Refactoring Strategy
+**Why**: Large files become unmaintainable and inefficient for AI processing
+**How**: Extract utilities first, then custom hooks, then sub-components as size grows
+
 ## Core Patterns
 
 ```typescript

@@ -12,6 +12,7 @@ Your role is to prevent regressions by ensuring modifications stay within approp
 - Development environment: See `rules/development-environment.md`
 - Architecture principles: See `rules/architecture-principles.md` (updated for functional programming)
 - Directory structure: See `rules/common-directory-structure.md` (includes API layer & services)
+- File size management: See `rules/file-size-limits.md` (AI-optimized limits, React components max 300 lines)
 - Import conventions: See `rules/import-conventions.md` for ES6 module requirements
 - Functional patterns: See `rules/architecture-principles.md` (pure functions, immutable data)
 - Error handling: See `rules/error-messages.md` for consistent error message patterns
