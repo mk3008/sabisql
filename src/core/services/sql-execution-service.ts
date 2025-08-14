@@ -20,7 +20,7 @@ export interface SqlExecutionParams {
   readonly sql: string;
   readonly workspace: WorkspaceEntity | null;
   readonly sqlModel: SqlModelEntity | null;
-  readonly tabType?: 'main' | 'cte' | 'values' | 'formatter' | 'condition' | 'origin';
+  readonly tabType?: 'main' | 'cte' | 'values' | 'formatter' | 'condition' | 'origin' | 'expect';
   readonly timeout?: number;
   readonly skipCteComposition?: boolean; // Skip CTE composition for origin queries
 }

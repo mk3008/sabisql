@@ -20,6 +20,7 @@ import { useMainContentExecution } from '@ui/hooks/useMainContentExecution';
 
 export interface MainContentRef {
   openValuesTab: () => void;
+  openExpectTab: () => void;
   openFormatterTab: () => void;
   openConditionTab: () => void;
   getCurrentSql: () => string;
@@ -110,7 +111,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
       if (event.ctrlKey && event.key === 's') {
         event.preventDefault();
         if (state.activeTab?.isDirty && state.activeTabId) {
-          state.saveTab(state.activeTabId);
+          state.saveTab(state.activeTabId, workspace || undefined);
           showSuccess?.('Tab saved');
         }
       } else if (event.ctrlKey && event.key === 'Enter') {
@@ -131,6 +132,44 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                 state.setIsExecuting(false);
                 showError?.(error);
               }
+            );
+          } else if (state.activeTab.type === 'expect' && workspace) {
+            // Handle expect tab Ctrl+Enter - same as Run & Compare button
+            const mainModel = workspace.getMainModels()[0];
+            if (!mainModel) {
+              showError?.('No main SQL model found in workspace');
+              return;
+            }
+            
+            state.setIsExecuting(true);
+            state.setResultsVisible(true);
+            
+            // Create a temporary tab model map with the main model
+            const tempTabModelMap = new Map();
+            tempTabModelMap.set('expect', mainModel);
+            
+            execution.executeQuery(
+              // Execute main query from expect tab context
+              { 
+                id: 'expect', 
+                title: 'expect', 
+                type: 'expect', 
+                content: mainModel.sqlWithoutCte, 
+                isDirty: false 
+              },
+              workspace,
+              tempTabModelMap,
+              (result) => {
+                state.setTabQueryResult(state.activeTab!.id, result);
+                state.setResultsVisible(true);
+                state.setIsExecuting(false);
+                showSuccess?.('Root query executed - check diff with expected values');
+              },
+              (error) => {
+                state.setIsExecuting(false);
+                showError?.(error);
+              },
+              onSqlExecuted
             );
           } else {
             state.setIsExecuting(true);
@@ -158,7 +197,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
           execution.runStaticAnalysis(
             workspace,
             state.tabs,
-            state.saveTab,
+            (tabId: string) => state.saveTab(tabId, workspace || undefined),
             () => {
               showSuccess?.('Static analysis complete');
               onAnalysisUpdated?.();
@@ -177,6 +216,18 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
     openValuesTab: () => {
       if (workspace) {
         state.openTestValues(workspace);
+      }
+    },
+    openExpectTab: () => {
+      if (workspace) {
+        const expectContent = workspace.expectedValues || '';
+        state.addTab({
+          id: 'expect',
+          title: 'expect',
+          type: 'expect',
+          content: expectContent,
+          isDirty: false
+        });
       }
     },
     openFormatterTab: () => {
@@ -231,7 +282,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
         execution.runStaticAnalysis(
           workspace,
           state.tabs,
-          state.saveTab,
+          (tabId: string) => state.saveTab(tabId, workspace || undefined),
           () => {
             showSuccess?.('Static analysis complete');
             onAnalysisUpdated?.();
@@ -266,6 +317,44 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
               showError?.(error);
             }
           );
+        } else if (state.activeTab.type === 'expect' && workspace) {
+          // Handle expect tab Ctrl+Enter - same as Run & Compare button
+          const mainModel = workspace.getMainModels()[0];
+          if (!mainModel) {
+            showError?.('No main SQL model found in workspace');
+            return;
+          }
+          
+          state.setIsExecuting(true);
+          state.setResultsVisible(true);
+          
+          // Create a temporary tab model map with the main model
+          const tempTabModelMap = new Map();
+          tempTabModelMap.set('expect', mainModel);
+          
+          execution.executeQuery(
+            // Execute main query from expect tab context
+            { 
+              id: 'expect', 
+              title: 'expect', 
+              type: 'expect', 
+              content: mainModel.sqlWithoutCte, 
+              isDirty: false 
+            },
+            workspace,
+            tempTabModelMap,
+            (result) => {
+              state.setTabQueryResult(state.activeTab!.id, result);
+              state.setResultsVisible(true);
+              state.setIsExecuting(false);
+              showSuccess?.('Root query executed - check diff with expected values');
+            },
+            (error) => {
+              state.setIsExecuting(false);
+              showError?.(error);
+            },
+            onSqlExecuted
+          );
         } else if (workspace) {
           state.setIsExecuting(true);
           state.setResultsVisible(true); // Show results area immediately
@@ -292,7 +381,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
       
       // Save directly from Monaco editor
       if (state.activeTab?.isDirty && state.activeTabId) {
-        state.saveTab(state.activeTabId);
+        state.saveTab(state.activeTabId, workspace || undefined);
         showSuccess?.('Tab saved');
       }
     }
@@ -357,6 +446,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
       case 'origin': return '📋';
       case 'cte': return '🔗';
       case 'values': return '📊';
+      case 'expect': return '🎯';
       case 'formatter': return '🔧';
       case 'condition': return '⚙️';
       default: return '📝';
@@ -368,17 +458,19 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
       case 'main': return '*root';
       case 'origin': return '*origin';
       case 'values': return '*data';
+      case 'expect': return '*expect';
       default: return tab.title;
     }
   };
   
   // Check display conditions - unified logic for all tab types  
   const showDataTabResults = state.activeTab?.type === 'values' && (state.resultsVisible || state.dataTabResults.size > 0);
-  const showQueryResults = state.resultsVisible && state.activeTab?.queryResult && state.activeTab?.type !== 'values';
+  const showQueryResults = state.resultsVisible && state.activeTab?.queryResult && (state.activeTab?.type !== 'values' && state.activeTab?.type !== 'expect');
+  const showExpectResults = state.activeTab?.type === 'expect' && state.resultsVisible && state.activeTab?.queryResult;
   
   
   // Dynamic sizing based on whether results are shown
-  const shouldShowResults = showDataTabResults || showQueryResults;
+  const shouldShowResults = showDataTabResults || showQueryResults || showExpectResults;
   
   return (
     <main className="h-screen flex flex-col bg-dark-primary text-text-primary overflow-hidden w-full max-w-full">
@@ -501,7 +593,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                     <button 
                       onClick={() => {
                         if (state.activeTab && state.activeTab.isDirty) {
-                          state.saveTab(state.activeTab.id);
+                          state.saveTab(state.activeTab.id, workspace || undefined);
                         }
                       }}
                       disabled={!state.activeTab?.isDirty}
@@ -517,6 +609,84 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                 <div className="mt-2 text-xs text-text-secondary">
                   Generate AI prompts to create WITH clauses with mock data for your SQL queries. 
                   Enable "use schema collector" for table structure analysis.
+                </div>
+              </div>
+            ) : state.activeTab.type === 'expect' ? (
+              /* Expect Tab Toolbar */
+              <div className="bg-dark-secondary border-b border-dark-border-primary px-4 py-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-dark-text-secondary">Expected values for test validation</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button 
+                      onClick={() => {
+                        if (workspace && state.activeTab) {
+                          const mainModel = workspace.getMainModels()[0];
+                          if (!mainModel) {
+                            showError?.('No main SQL model found in workspace');
+                            return;
+                          }
+                          
+                          state.setIsExecuting(true);
+                          state.setResultsVisible(true);
+                          
+                          // Create a temporary tab model map with the main model
+                          const tempTabModelMap = new Map();
+                          tempTabModelMap.set('expect', mainModel);
+                          
+                          execution.executeQuery(
+                            // Execute main query from expect tab context
+                            { 
+                              id: 'expect', 
+                              title: 'expect', 
+                              type: 'expect', 
+                              content: mainModel.sqlWithoutCte, 
+                              isDirty: false 
+                            },
+                            workspace,
+                            tempTabModelMap,
+                            (result) => {
+                              state.setTabQueryResult(state.activeTab!.id, result);
+                              state.setResultsVisible(true);
+                              state.setIsExecuting(false);
+                              showSuccess?.('Root query executed - check diff with expected values');
+                            },
+                            (error) => {
+                              state.setIsExecuting(false);
+                              showError?.(error);
+                            },
+                            onSqlExecuted
+                          );
+                        }
+                      }}
+                      disabled={state.isExecuting}
+                      className="px-3 py-1 bg-success text-white rounded hover:bg-green-600 transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Execute root query and compare with expected values"
+                    >
+                      {state.isExecuting ? 'Running...' : 'Run & Compare'}
+                    </button>
+                    
+                    <button 
+                      onClick={() => {
+                        if (state.activeTab && state.activeTab.isDirty && workspace) {
+                          // Save expected values to workspace - handled in saveTab
+                          state.saveTab(state.activeTab.id, workspace);
+                          showSuccess?.('Expected values saved');
+                        }
+                      }}
+                      disabled={!state.activeTab?.isDirty}
+                      className="px-3 py-1 bg-dark-hover text-text-primary rounded hover:bg-dark-active transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Save expected values to workspace"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+                
+                {/* Description */}
+                <div className="mt-2 text-xs text-text-secondary">
+                  Define expected query results in SQL format. Use "Run & Compare" to execute the root query and see differences.
                 </div>
               </div>
             ) : (
@@ -633,7 +803,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                     <button 
                       onClick={() => {
                         if (state.activeTab && state.activeTab.isDirty) {
-                          state.saveTab(state.activeTab.id);
+                          state.saveTab(state.activeTab.id, workspace || undefined);
                           showSuccess?.('Tab saved');
                         }
                       }}
@@ -732,7 +902,151 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                   ) : state.activeTab.type === 'values' && showDataTabResults ? (
                     // Data tab results - absolute positioning for complete control
                     <DataTabResults results={state.dataTabResults} workspace={workspace} />
-                  ) : state.activeTab.type !== 'values' && showQueryResults ? (
+                  ) : state.activeTab.type === 'expect' && showExpectResults ? (
+                    // Expect tab results - Show actual vs expected comparison
+                    <div className="absolute inset-0 flex flex-col">
+                      <div className="bg-dark-tertiary border-b border-dark-border-primary p-2 flex items-center justify-between">
+                        <h3 className="text-sm font-medium text-dark-text-white">Query Results vs Expected Values</h3>
+                        <button
+                          onClick={() => state.closeResults()}
+                          className="text-dark-text-secondary hover:text-dark-text-primary text-sm"
+                        >
+                          ✕ Close
+                        </button>
+                      </div>
+                      <div className="flex-1 grid grid-cols-2 gap-2 p-2 overflow-hidden">
+                        {/* Actual Results */}
+                        <div className="flex flex-col border border-dark-border-primary rounded">
+                          <div className="bg-dark-secondary p-2 border-b border-dark-border-primary">
+                            <h4 className="text-sm font-medium text-dark-text-white">Actual Results</h4>
+                          </div>
+                          <div className="flex-1 overflow-hidden">
+                            <QueryResults
+                              result={state.activeTab.queryResult || null}
+                              isVisible={true}
+                              onClose={() => {}}
+                            />
+                          </div>
+                        </div>
+                        
+                        {/* Diff Analysis */}
+                        <div className="flex flex-col border border-dark-border-primary rounded">
+                          <div className="bg-dark-secondary p-2 border-b border-dark-border-primary">
+                            <h4 className="text-sm font-medium text-dark-text-white">Comparison Analysis</h4>
+                          </div>
+                          <div className="flex-1 overflow-auto bg-dark-primary p-3">
+                            {(() => {
+                              if (!state.activeTab?.queryResult || !state.activeTab.content) {
+                                return <div className="text-dark-text-secondary text-sm">No data to compare</div>;
+                              }
+
+                              // Parse expected values (TSV format)
+                              const expectedRows = state.activeTab.content
+                                .trim()
+                                .split('\n')
+                                .map(row => row.split('\t').map(cell => cell.trim()));
+
+                              // Parse actual results
+                              const actualRows = (state.activeTab.queryResult.rows || [])
+                                .map((row: Record<string, unknown>) => 
+                                  Object.values(row).map(value => 
+                                    value === null ? '' : String(value).trim()
+                                  )
+                                );
+
+                              // Compare results
+                              let matchedRows = 0;
+                              const maxRows = Math.max(expectedRows.length, actualRows.length);
+                              const diffs = [];
+
+                              for (let i = 0; i < maxRows; i++) {
+                                const expectedRow = expectedRows[i] || [];
+                                const actualRow = actualRows[i] || [];
+                                const maxCols = Math.max(expectedRow.length, actualRow.length);
+                                
+                                let isRowMatch = true;
+                                const rowDiff = { rowIndex: i + 1, columnDiffs: [] as any[] };
+                                
+                                for (let j = 0; j < maxCols; j++) {
+                                  const expected = expectedRow[j] || '';
+                                  const actual = actualRow[j] || '';
+                                  
+                                  if (expected !== actual) {
+                                    isRowMatch = false;
+                                    rowDiff.columnDiffs.push({
+                                      colIndex: j + 1,
+                                      expected: expected || '(empty)',
+                                      actual: actual || '(empty)'
+                                    });
+                                  }
+                                }
+                                
+                                if (isRowMatch && expectedRow.length > 0 && actualRow.length > 0) {
+                                  matchedRows++;
+                                } else if (!isRowMatch || expectedRow.length === 0 || actualRow.length === 0) {
+                                  diffs.push(rowDiff);
+                                }
+                              }
+
+                              const allMatch = matchedRows === expectedRows.length && 
+                                               expectedRows.length === actualRows.length && 
+                                               diffs.length === 0;
+
+                              return (
+                                <div className="space-y-3">
+                                  {/* Summary */}
+                                  <div className={`p-3 rounded border ${
+                                    allMatch 
+                                      ? 'bg-green-900/20 border-green-500 text-green-400'
+                                      : 'bg-red-900/20 border-red-500 text-red-400'
+                                  }`}>
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <span>{allMatch ? '✅' : '❌'}</span>
+                                      <strong>{allMatch ? 'Perfect Match!' : 'Differences Found'}</strong>
+                                    </div>
+                                    <div className="text-xs">
+                                      {matchedRows}/{expectedRows.length} rows matched • 
+                                      Expected: {expectedRows.length} rows • 
+                                      Actual: {actualRows.length} rows
+                                    </div>
+                                  </div>
+
+                                  {/* Differences */}
+                                  {!allMatch && (
+                                    <div className="space-y-2">
+                                      <h5 className="text-sm font-medium text-dark-text-white">Differences:</h5>
+                                      <div className="max-h-64 overflow-auto space-y-2">
+                                        {diffs.map((diff, index) => (
+                                          <div key={index} className="bg-dark-secondary border border-red-500/30 rounded p-2">
+                                            <div className="text-xs font-medium text-red-400 mb-1">Row {diff.rowIndex}:</div>
+                                            {diff.columnDiffs.length === 0 ? (
+                                              <div className="text-xs text-dark-text-secondary">Row exists only in one result set</div>
+                                            ) : (
+                                              <div className="space-y-1">
+                                                {diff.columnDiffs.map((colDiff: any, colIndex: number) => (
+                                                  <div key={colIndex} className="text-xs">
+                                                    <span className="text-dark-text-secondary">Col {colDiff.colIndex}:</span>
+                                                    <div className="ml-2">
+                                                      <div className="text-red-400">- Expected: "{colDiff.expected}"</div>
+                                                      <div className="text-blue-400">+ Actual: "{colDiff.actual}"</div>
+                                                    </div>
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : state.activeTab.type !== 'values' && state.activeTab.type !== 'expect' && showQueryResults ? (
                     // SQL/CTE tab results - QueryResults handles header/data separation
                     <div className="absolute inset-0">
                       <QueryResults

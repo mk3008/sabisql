@@ -30,7 +30,7 @@ export interface UseMainContentStateReturn {
   updateTabContent: (tabId: string, content: string) => void;
   closeTab: (tabId: string) => void;
   setActiveTab: (tabId: string) => void;
-  saveTab: (tabId: string) => void;
+  saveTab: (tabId: string, workspace?: WorkspaceEntity) => void;
   
   // Model operations
   setTabModel: (tabId: string, model: SqlModelEntity) => void;
@@ -157,7 +157,7 @@ export function useMainContentState(): UseMainContentStateReturn {
     }
   }, [tabs, activeTabId]);
   
-  const saveTab = useCallback((tabId: string) => {
+  const saveTab = useCallback((tabId: string, workspace?: WorkspaceEntity) => {
     const tab = tabs.find(t => t.id === tabId);
     if (!tab || !tab.isDirty) return;
     
@@ -167,6 +167,22 @@ export function useMainContentState(): UseMainContentStateReturn {
       )
     );
     
+    // Handle origin tab separately - save to main model's originalSql
+    if (tabId === 'origin' && tab.type === 'origin' && workspace) {
+      const mainModel = workspace.getMainModels()[0];
+      if (mainModel) {
+        mainModel.originalSql = tab.content;
+      }
+      return;
+    }
+    
+    // Handle expect tab separately - save to workspace expectedValues
+    if (tabId === 'expect' && tab.type === 'expect' && workspace) {
+      workspace.expectedValues = tab.content;
+      return;
+    }
+    
+    // Handle regular SQL model tabs
     const model = tabModelMapRef.current.get(tabId);
     if (model && tab) {
       model.editorContent = tab.content;

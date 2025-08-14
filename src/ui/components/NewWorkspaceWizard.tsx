@@ -78,7 +78,7 @@ export const NewWorkspaceWizard: React.FC<NewWorkspaceWizardProps> = ({
 
   // TSV validation function - executes query and compares results
   const validateTsvResults = async () => {
-    if (!formData.selectionQuery.trim() || !formData.expectedValues.trim()) {
+    if (!formData.selectionQuery.trim() || !formData.actualValues.trim()) {
       return;
     }
 
@@ -106,17 +106,17 @@ export const NewWorkspaceWizard: React.FC<NewWorkspaceWizardProps> = ({
     }
 
     try {
-      // Parse expected values from TSV
-      const expectedRows = formData.expectedValues
+      // Parse actual values (current buggy results) from TSV for reproduction validation
+      const actualValuesRows = formData.actualValues
         .trim()
         .split('\n')
         .map(row => row.split('\t').map(cell => cell.trim()));
 
-      if (expectedRows.length === 0) {
+      if (actualValuesRows.length === 0) {
         setValidationResult({ 
           isValidating: false, 
           success: false, 
-          error: `No expected values to compare
+          error: `No actual values to compare
 
 Attempted SQL:
 ${finalSql}` 
@@ -131,47 +131,47 @@ ${finalSql}`
       const result = await db.query(finalSql);
       
       // Convert query results to comparable format
-      const actualRows = result.rows.map(row => 
+      const queryResultRows = result.rows.map(row => 
         Object.values(row as Record<string, unknown>).map(value => 
           value === null ? '' : String(value).trim()
         )
       );
 
-      // Compare results
+      // Compare query results with actual values (for bug reproduction validation)
       let matchedRows = 0;
-      const minRowCount = Math.min(expectedRows.length, actualRows.length);
+      const minRowCount = Math.min(actualValuesRows.length, queryResultRows.length);
 
       for (let i = 0; i < minRowCount; i++) {
-        const expectedRow = expectedRows[i];
-        const actualRow = actualRows[i];
+        const actualValuesRow = actualValuesRows[i];
+        const queryResultRow = queryResultRows[i];
         
-        if (expectedRow.length === actualRow.length) {
-          const isMatch = expectedRow.every((expectedCell, colIndex) => 
-            expectedCell === actualRow[colIndex]
+        if (actualValuesRow.length === queryResultRow.length) {
+          const isMatch = actualValuesRow.every((actualCell, colIndex) => 
+            actualCell === queryResultRow[colIndex]
           );
           if (isMatch) matchedRows++;
         }
       }
 
-      const success = matchedRows === expectedRows.length && 
-                     expectedRows.length === actualRows.length;
+      const success = matchedRows === actualValuesRows.length && 
+                     actualValuesRows.length === queryResultRows.length;
 
       setValidationResult({
         isValidating: false,
         success,
-        resultRows: actualRows.length,
+        resultRows: queryResultRows.length,
         matchedRows,
         error: success ? undefined : 
-          `${matchedRows}/${expectedRows.length} rows matched. Expected ${expectedRows.length} rows, got ${actualRows.length} rows.
+          `${matchedRows}/${actualValuesRows.length} rows matched. Expected to reproduce ${actualValuesRows.length} actual result rows, got ${queryResultRows.length} query result rows.
 
 Executed SQL:
 ${finalSql}
 
 Query Results (first 3 rows):
-${actualRows.slice(0, 3).map((row, i) => `Row ${i + 1}: [${row.join(', ')}]`).join('\n')}
+${queryResultRows.slice(0, 3).map((row, i) => `Row ${i + 1}: [${row.join(', ')}]`).join('\n')}
 
-Expected Values (first 3 rows):
-${expectedRows.slice(0, 3).map((row, i) => `Row ${i + 1}: [${row.join(', ')}]`).join('\n')}`
+Actual Values to Reproduce (first 3 rows):
+${actualValuesRows.slice(0, 3).map((row, i) => `Row ${i + 1}: [${row.join(', ')}]`).join('\n')}`
       });
 
     } catch (error) {
@@ -548,18 +548,18 @@ ${sql}
               {/* TSV Validation Section */}
               {formData.expectedValues && formData.expectedValues.trim() && (
                 <div className="preview-section">
-                  <h4>Query Validation</h4>
+                  <h4>Bug Reproduction Validation</h4>
                   <div className="text-sm text-dark-text-muted mb-3">
-                    Test your query by comparing expected values with actual query results.
+                    Verify that your SQL query can reproduce the current bug by comparing query results with actual (buggy) values.
                   </div>
                   
                   <button
                     onClick={validateTsvResults}
                     disabled={validationResult.isValidating}
                     className="btn btn-primary mb-4"
-                    title="Execute query and compare results with expected values"
+                    title="Execute query and verify it reproduces the actual buggy results"
                   >
-                    {validationResult.isValidating ? '🔄 Validating...' : '🧪 Validate Query Results'}
+                    {validationResult.isValidating ? '🔄 Validating...' : '🧪 Validate Bug Reproduction'}
                   </button>
 
                   {/* Validation Results */}
@@ -573,17 +573,17 @@ ${sql}
                         <div>
                           <div className="flex items-center gap-2 mb-2">
                             <span className="text-lg">✅</span>
-                            <strong>Validation Successful!</strong>
+                            <strong>Bug Reproduction Successful!</strong>
                           </div>
                           <div className="text-sm">
-                            All {validationResult.matchedRows} rows matched expected results.
+                            All {validationResult.matchedRows} rows matched the actual buggy results. Your SQL query correctly reproduces the issue!
                           </div>
                         </div>
                       ) : (
                         <div>
                           <div className="flex items-center gap-2 mb-2">
                             <span className="text-lg">⚠️</span>
-                            <strong>Validation Issues Found</strong>
+                            <strong>Bug Reproduction Failed</strong>
                           </div>
                           <pre className="text-sm whitespace-pre-wrap bg-dark-bg-secondary p-3 rounded border border-dark-border text-left overflow-auto max-h-64">
                             {validationResult.error}

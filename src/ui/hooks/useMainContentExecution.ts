@@ -87,7 +87,7 @@ export function useMainContentExecution(): UseMainContentExecutionReturn {
           const errorMessage = result.errors[0]?.message || 'Query execution failed';
           onError(errorMessage);
         }
-      } else if (activeTab.type === 'main' || activeTab.type === 'cte') {
+      } else if (activeTab.type === 'main' || activeTab.type === 'cte' || activeTab.type === 'expect') {
         // Regular model handling
         if (!model) {
           onError('No SQL model found for tab');
@@ -183,7 +183,7 @@ export function useMainContentExecution(): UseMainContentExecutionReturn {
     onSuccess: (formattedSql: string) => void,
     onError: (error: string) => void
   ) => {
-    if (!activeTab || (activeTab.type !== 'main' && activeTab.type !== 'cte' && activeTab.type !== 'origin')) {
+    if (!activeTab || (activeTab.type !== 'main' && activeTab.type !== 'cte' && activeTab.type !== 'origin' && activeTab.type !== 'expect')) {
       onError('No SQL tab active');
       return;
     }

@@ -48,7 +48,8 @@ with users(user_id, name) as (
   condition: '{}',
   main: '',
   cte: '',
-  origin: ''
+  origin: '',
+  expect: ''
 };
 
 const DEFAULT_TITLE = {
@@ -57,7 +58,8 @@ const DEFAULT_TITLE = {
   condition: 'Filter Conditions',
   main: 'Untitled.sql',
   cte: 'Untitled.cte',
-  origin: '*origin'
+  origin: '*origin',
+  expect: '*expect'
 };
 
 export const useTabManager = (): UseTabManagerResult => {

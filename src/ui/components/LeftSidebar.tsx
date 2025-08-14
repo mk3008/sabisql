@@ -8,6 +8,7 @@ import { MainContentRef } from './MainContentFunctional';
 
 interface LeftSidebarProps {
   onOpenValuesTab?: () => void;
+  onOpenExpectTab?: () => void;
   sqlModels?: SqlModelEntity[];
   onModelClick?: (model: SqlModelEntity) => void;
   selectedModelName?: string;
@@ -21,7 +22,8 @@ interface LeftSidebarProps {
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({ 
-  onOpenValuesTab, 
+  onOpenValuesTab,
+  onOpenExpectTab, 
   sqlModels = [],
   onModelClick,
   selectedModelName,
@@ -238,7 +240,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               onModelClick={onModelClick}
               selectedModelName={selectedModelName}
               onOpenValuesTab={onOpenValuesTab}
+              onOpenExpectTab={onOpenExpectTab}
               isValuesTabActive={activeTabId === 'values'}
+              isExpectTabActive={activeTabId === 'expect'}
               workspace={workspace || undefined}
             />
           </>

@@ -152,7 +152,7 @@ export const Layout: React.FC<LayoutProps> = ({ forceDemo }) => {
           DebugLogger.debug('Layout', 'Force demo mode enabled, skipping saved workspace');
           // Jump to demo creation below
         } else {
-          const saved = localStorage.getItem('zosql_workspace_v3');
+          const saved = localStorage.getItem('sabisql_workspace_v3');
           DebugLogger.debug('Layout', 'Loading saved workspace from localStorage:', saved ? 'found' : 'not found');
         
           // Debug: Show actual localStorage content
@@ -183,7 +183,7 @@ export const Layout: React.FC<LayoutProps> = ({ forceDemo }) => {
               !Array.isArray(workspaceData.sqlModels) ||
               workspaceData.sqlModels.length === 0) {
             DebugLogger.info('Layout', 'Old workspace detected (missing core structure), will create new demoworkspace');
-            localStorage.removeItem('zosql_workspace_v3'); // Clear old data
+            localStorage.removeItem('sabisql_workspace_v3'); // Clear old data
             // Continue to create new workspace below
           } else {
             DebugLogger.info('Layout', 'Valid workspace found, restoring it');
@@ -300,7 +300,7 @@ export const Layout: React.FC<LayoutProps> = ({ forceDemo }) => {
           }
           
           // Save to localStorage
-          localStorage.setItem('zosql_workspace_v3', JSON.stringify(demoWorkspace.toJSON()));
+          localStorage.setItem('sabisql_workspace_v3', JSON.stringify(demoWorkspace.toJSON()));
           
           // Open main.sql tab in the editor
           setTimeout(() => {
@@ -426,8 +426,18 @@ export const Layout: React.FC<LayoutProps> = ({ forceDemo }) => {
                     }
                   }
                   
-                  // Set active tab to the workspace's active object
-                  if (workspaceEntity.activeObjectId) {
+                  // For new workspaces (from NewWizard), open the *origin tab
+                  if (!isFromJson) {
+                    DebugLogger.debug('Layout', 'Opening *origin tab for new workspace from NewWizard');
+                    const originalQuery = workspaceEntity.getOriginalQuery() || '';
+                    if (originalQuery && mainContentRef.current) {
+                      mainContentRef.current?.openSqlModel?.('origin', originalQuery, 'origin');
+                      // Set origin as the active tab after NewWizard completion
+                      setActiveTabId('origin');
+                      setSelectedModelName('origin');
+                    }
+                  } else if (workspaceEntity.activeObjectId) {
+                    // Set active tab to the workspace's active object (for restored workspaces)
                     DebugLogger.debug('Layout', 'Setting active tab to:', workspaceEntity.activeObjectId);
                     setActiveTabId(workspaceEntity.activeObjectId);
                     
@@ -443,7 +453,7 @@ export const Layout: React.FC<LayoutProps> = ({ forceDemo }) => {
             
             // Save to localStorage
             try {
-              localStorage.setItem('zosql_workspace_v3', JSON.stringify(workspaceEntity.toJSON()));
+              localStorage.setItem('sabisql_workspace_v3', JSON.stringify(workspaceEntity.toJSON()));
               showSuccess(isFromJson ? 'Workspace loaded successfully' : 'Workspace created successfully');
             } catch (error) {
               DebugLogger.warn('Layout', 'Failed to save workspace to localStorage:', error);
@@ -519,6 +529,15 @@ export const Layout: React.FC<LayoutProps> = ({ forceDemo }) => {
                 DebugLogger.debug('Layout', 'State updated - selectedModelName: unchanged, activeTabId: values');
                 if (mainContentRef.current) {
                   mainContentRef.current.openValuesTab();
+                }
+              }}
+              onOpenExpectTab={() => {
+                DebugLogger.debug('Layout', 'onOpenExpectTab called');
+                DebugLogger.debug('Layout', 'Current state - selectedModelName:', selectedModelName, 'activeTabId:', activeTabId);
+                setActiveTabId('expect');
+                DebugLogger.debug('Layout', 'State updated - selectedModelName: unchanged, activeTabId: expect');
+                if (mainContentRef.current) {
+                  mainContentRef.current.openExpectTab();
                 }
               }} 
               sqlModels={currentWorkspace?.sqlModels || []}

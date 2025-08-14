@@ -13,7 +13,9 @@ interface SqlModelsListProps {
   onModelClick?: (model: SqlModelEntity) => void;
   selectedModelName?: string;
   onOpenValuesTab?: () => void;
+  onOpenExpectTab?: () => void;
   isValuesTabActive?: boolean;
+  isExpectTabActive?: boolean;
   workspace?: WorkspaceEntity; // WorkspaceEntity for validation results
 }
 
@@ -22,18 +24,21 @@ export const SqlModelsList: React.FC<SqlModelsListProps> = ({
   onModelClick,
   selectedModelName,
   onOpenValuesTab,
+  onOpenExpectTab,
   isValuesTabActive = false,
+  isExpectTabActive = false,
   workspace
 }) => {
   DebugLogger.debug('SqlModelsList', `render - selectedModelName: ${selectedModelName}, isValuesTabActive: ${isValuesTabActive}`);
   DebugLogger.debug('SqlModelsList', `workspace validation results available: ${!!workspace?.getValidationResult}`);
   
   // Simplified selection logic - always use selectedModelName for model selection
-  // Values tab selection is handled separately via isValuesTabActive
+  // Values and Expect tab selection is handled separately via tab active flags
   const selectionState = useMemo(() => ({
     selectedModelName: selectedModelName,
-    isValuesTabActive: isValuesTabActive
-  }), [selectedModelName, isValuesTabActive]);
+    isValuesTabActive: isValuesTabActive,
+    isExpectTabActive: isExpectTabActive
+  }), [selectedModelName, isValuesTabActive, isExpectTabActive]);
 
   // Helper function to get validation status for a model
   const getValidationStatus = (modelName: string) => {
@@ -162,6 +167,25 @@ export const SqlModelsList: React.FC<SqlModelsListProps> = ({
               <div className="flex items-center gap-2">
                 <span className="text-xs">📊</span>
                 <span className="text-sm font-medium">*data</span>
+              </div>
+            </div>
+          </div>
+          
+          {/* Expected Values - for test result validation */}
+          <div className="mt-2">
+            <div
+              onClick={() => onOpenExpectTab?.()}
+              className={`
+                p-2 cursor-pointer relative
+                ${isExpectTabActive 
+                  ? 'bg-dark-hover text-dark-text-white border-l-2 border-primary-600' 
+                  : 'hover:bg-dark-hover text-dark-text-primary'
+                }
+              `}
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-xs">🎯</span>
+                <span className="text-sm font-medium">*expect</span>
               </div>
             </div>
           </div>
