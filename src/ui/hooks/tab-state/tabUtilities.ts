@@ -45,7 +45,7 @@ export const validateTabFunc = (tab: unknown): Result.Result<Tab, string> => {
     return Result.err('Tab must have boolean isDirty');
   }
   
-  return Result.ok(t as Tab);
+  return Result.ok(t as unknown as Tab);
 };
 
 /**

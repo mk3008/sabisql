@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { NewWorkspaceWizard, WizardFormData } from './NewWorkspaceWizard';
-import { FileOpenDialog } from './FileOpenDialog';
-import { FinalSqlDialog } from './FinalSqlDialog';
+import React from 'react';
 import { WorkspaceEntity } from '@core/entities/workspace';
-import { useWorkspaceCreation } from '../hooks/useWorkspaceCreation';
+import { HeaderLeftSection } from './header/HeaderLeftSection';
+import { HeaderRightSection } from './header/HeaderRightSection';
+import { HeaderDialogs } from './header/HeaderDialogs';
+import { useHeaderActions } from './header/useHeaderActions';
 
 interface HeaderProps {
   onToggleLeftSidebar: () => void;
@@ -30,86 +30,39 @@ export const Header: React.FC<HeaderProps> = ({
   currentWorkspace,
   isDemo
 }) => {
-  const [showNewWorkspaceWizard, setShowNewWorkspaceWizard] = useState(false);
-  const [showFileOpenDialog, setShowFileOpenDialog] = useState(false);
-  const [showFinalSqlDialog, setShowFinalSqlDialog] = useState(false);
-  const [finalSqlData, setFinalSqlData] = useState({ sql: '', error: '', isLoading: false });
-
-  // Use workspace creation hook
-  const { createFromWizard, isCreating } = useWorkspaceCreation();
-
-  // Handle wizard completion
-  const handleWizardComplete = async (formData: WizardFormData) => {
-    try {
-      const result = await createFromWizard(formData);
-      
-      if (result.success && result.workspaceEntity && onWorkspaceCreated) {
-        // Pass the WorkspaceEntity directly to the callback
-        onWorkspaceCreated(result.workspaceEntity);
-        setShowNewWorkspaceWizard(false);
-      }
-    } catch (error) {
-      console.error('Failed to create workspace from wizard:', error);
-    }
-  };
-
-  // Handle View Final SQL
-  const handleViewFinalSql = async () => {
-    if (!currentWorkspace || !onViewFinalSql) return;
-
-    setFinalSqlData({ sql: '', error: '', isLoading: true });
-    setShowFinalSqlDialog(true);
-
-    try {
-      const result = await onViewFinalSql();
-      setFinalSqlData({ 
-        sql: result.sql, 
-        error: result.error || '', 
-        isLoading: false 
-      });
-    } catch (error) {
-      setFinalSqlData({ 
-        sql: '', 
-        error: error instanceof Error ? error.message : 'Unknown error occurred', 
-        isLoading: false 
-      });
-    }
-  };
-
-  // Keyboard shortcut for Save Workspace (Ctrl+Shift+W)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.key === 'W') {
-        e.preventDefault();
-        if (currentWorkspace && onWorkspaceSave) {
-          onWorkspaceSave();
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [currentWorkspace, onWorkspaceSave]);
+  const {
+    // States
+    showNewWorkspaceWizard,
+    showFileOpenDialog,
+    showFinalSqlDialog,
+    finalSqlData,
+    isCreating,
+    
+    // Dialog actions
+    openNewWorkspaceWizard,
+    closeNewWorkspaceWizard,
+    openFileOpenDialog,
+    closeFileOpenDialog,
+    closeFinalSqlDialog,
+    
+    // Business actions
+    handleWizardComplete,
+    handleViewFinalSql
+  } = useHeaderActions({
+    onWorkspaceCreated,
+    onWorkspaceSave,
+    onViewFinalSql,
+    currentWorkspace
+  });
 
   return (
     <header className="bg-dark-tertiary border-b border-dark-border-primary px-4 py-3 flex items-center justify-between h-header">
       {/* Left Section */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={onToggleLeftSidebar}
-          className="px-2 py-1 bg-dark-hover text-dark-text-primary rounded hover:bg-dark-active transition-colors text-sm"
-          title="Toggle Left Sidebar"
-        >
-          {leftSidebarVisible ? '⟨' : '⟩'}
-        </button>
-        
-        <div className="flex items-center gap-2">
-          <h1 className="text-lg font-bold text-dark-text-white">
-            {isDemo ? 'sabisql[demo]' : 'sabisql'}
-          </h1>
-          <span className="text-xs text-dark-text-secondary">v1.2</span>
-        </div>
-      </div>
+      <HeaderLeftSection
+        onToggleLeftSidebar={onToggleLeftSidebar}
+        leftSidebarVisible={leftSidebarVisible}
+        isDemo={isDemo}
+      />
 
       {/* Center Section - Empty */}
       <div className="flex items-center gap-4">
@@ -117,84 +70,29 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Right Section */}
-      <div className="flex items-center gap-2">
-        <div className="flex items-center bg-dark-hover rounded">
-          <button
-            onClick={() => setShowNewWorkspaceWizard(true)}
-            className="px-3 py-1 bg-primary-600 text-white rounded-l hover:bg-primary-700 transition-colors text-sm font-medium"
-            title="New Workspace"
-            disabled={isCreating}
-          >
-            {isCreating ? 'Creating...' : 'New'}
-          </button>
-          <button
-            onClick={() => setShowFileOpenDialog(true)}
-            className="px-3 py-1 bg-primary-600 text-white rounded-r hover:bg-primary-700 transition-colors text-sm font-medium border-l border-primary-700"
-            title="Open SQL File"
-          >
-            Open
-          </button>
-        </div>
-        
-        <button
-          onClick={onWorkspaceSave}
-          disabled={!currentWorkspace}
-          className="px-3 py-1 bg-dark-hover text-dark-text-primary rounded hover:bg-dark-active transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-          title="Save Workspace as JSON (Ctrl+Shift+W)"
-        >
-          Save Workspace
-        </button>
-        
-        <button
-          onClick={handleViewFinalSql}
-          disabled={!currentWorkspace}
-          className="px-3 py-1 bg-primary-600 text-white rounded hover:bg-primary-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-          title="View Final SQL (Production Ready)"
-        >
-          View Final SQL
-        </button>
-        
-        <div className="w-px h-6 bg-dark-border-primary mx-2"></div>
-        
-        <button
-          onClick={onToggleRightSidebar}
-          className="px-2 py-1 bg-dark-hover text-dark-text-primary rounded hover:bg-dark-active transition-colors text-sm"
-          title="Toggle Right Sidebar"
-        >
-          {rightSidebarVisible ? '⟩' : '⟨'}
-        </button>
-      </div>
+      <HeaderRightSection
+        onToggleRightSidebar={onToggleRightSidebar}
+        rightSidebarVisible={rightSidebarVisible}
+        onNewWorkspace={openNewWorkspaceWizard}
+        onOpenFile={openFileOpenDialog}
+        onWorkspaceSave={onWorkspaceSave}
+        onViewFinalSql={handleViewFinalSql}
+        currentWorkspace={currentWorkspace}
+        isCreating={isCreating}
+      />
 
       {/* Dialogs */}
-      <NewWorkspaceWizard
-        isOpen={showNewWorkspaceWizard}
-        onClose={() => setShowNewWorkspaceWizard(false)}
-        onComplete={handleWizardComplete}
-      />
-      
-      <FileOpenDialog
-        isOpen={showFileOpenDialog}
-        onClose={() => setShowFileOpenDialog(false)}
+      <HeaderDialogs
+        showNewWorkspaceWizard={showNewWorkspaceWizard}
+        onCloseNewWorkspaceWizard={closeNewWorkspaceWizard}
+        onWizardComplete={handleWizardComplete}
+        showFileOpenDialog={showFileOpenDialog}
+        onCloseFileOpenDialog={closeFileOpenDialog}
         onFileOpen={onFileOpen}
-        onWorkspaceOpen={async (workspaceData) => {
-          if (onWorkspaceCreated) {
-            // Convert unknown JSON data to WorkspaceEntity
-            try {
-              const workspace = WorkspaceEntity.fromJSON(workspaceData as Record<string, unknown>);
-              onWorkspaceCreated(workspace);
-            } catch (error) {
-              console.error('Failed to convert workspace data:', error);
-            }
-          }
-        }}
-      />
-      
-      <FinalSqlDialog
-        isOpen={showFinalSqlDialog}
-        onClose={() => setShowFinalSqlDialog(false)}
-        finalSql={finalSqlData.sql}
-        isLoading={finalSqlData.isLoading}
-        error={finalSqlData.error}
+        onWorkspaceCreated={onWorkspaceCreated}
+        showFinalSqlDialog={showFinalSqlDialog}
+        onCloseFinalSqlDialog={closeFinalSqlDialog}
+        finalSqlData={finalSqlData}
       />
     </header>
   );
