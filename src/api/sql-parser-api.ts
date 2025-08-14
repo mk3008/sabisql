@@ -178,8 +178,8 @@ export class SqlParserApi {
                   const collector = new SelectableColumnCollector(
                     null, // tableColumnResolver
                     true, // includeWildCard - enables better resolution
-                    DuplicateDetectionMode.QualifiedNameOnly, // Use qualified names for better resolution
-                    { upstream: true, includeAllTables: true } // Enable full resolution
+                    DuplicateDetectionMode.FullName, // Use full names for better resolution
+                    { upstream: true } // Enable upstream resolution
                   );
                   // Type guard for rawsql-ts query object
                   if (this.isValidQueryObject(cteQuery)) {
@@ -417,8 +417,8 @@ export class SqlParserApi {
                   const collector = new SelectableColumnCollector(
                     null, // tableColumnResolver
                     true, // includeWildCard - enables better resolution
-                    DuplicateDetectionMode.QualifiedNameOnly, // Use qualified names for better resolution
-                    { upstream: true, includeAllTables: true } // Enable full resolution
+                    DuplicateDetectionMode.FullName, // Use full names for better resolution
+                    { upstream: true } // Enable upstream resolution
                   );
                   if (this.isValidQueryObject(datasource.query) && isSqlComponent(datasource.query)) {
                     // Safe type guard ensures SqlComponent interface compatibility

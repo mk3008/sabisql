@@ -90,8 +90,8 @@ export class FilterConditionsEntity {
       const collector = new SelectableColumnCollector(
         null, // tableColumnResolver
         true, // includeWildCard - enables better resolution
-        DuplicateDetectionMode.QualifiedNameOnly, // Use qualified names for better resolution
-        { upstream: true, includeAllTables: true } // Enable full resolution
+        DuplicateDetectionMode.FullName, // Use full names for better resolution
+        { upstream: true } // Enable upstream resolution
       );
 
       const columns = collector.collect(query);

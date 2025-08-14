@@ -467,30 +467,20 @@ ${sqlPreview}`
         }
       }
       
-      // Check for unresolved columns - be more lenient with CTE contexts
+      // Check for unresolved columns
       if (schemaResult.unresolvedColumns.length > 0) {
         const unresolvedList = schemaResult.unresolvedColumns.join(', ');
         console.log('[DEBUG] Schema analysis found unresolved columns:', unresolvedList);
         
-        // For CTE-based queries with SELECT *, some "unresolved" columns are expected
-        // Only report as error if the SQL doesn't contain CTEs or SELECT *
-        const hasCTEs = fullSql.toLowerCase().includes('with ');
-        const hasSelectStar = fullSql.includes('select *');
-        
-        if (hasCTEs && hasSelectStar) {
-          console.log('[DEBUG] CTE with SELECT * detected - treating unresolved columns as acceptable');
-          // Don't treat this as an error for CTE + SELECT * combinations
-        } else {
-          // Include SQL in unresolved columns errors for non-CTE cases
-          const sqlPreview = fullSql;
-          return {
-            success: false,
-            error: `Unresolved columns: ${unresolvedList}
+        // Return error for unresolved columns
+        const sqlPreview = fullSql;
+        return {
+          success: false,
+          error: `Unresolved columns: ${unresolvedList}
 
 SQL being analyzed:
 ${sqlPreview}`
-          };
-        }
+        };
       }
       
       console.log('[DEBUG] Schema analysis completed successfully, found', schemaResult.schemas.length, 'schemas:', 
