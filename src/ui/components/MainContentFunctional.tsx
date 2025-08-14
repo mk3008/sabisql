@@ -957,7 +957,19 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                               // Compare results
                               let matchedRows = 0;
                               const maxRows = Math.max(expectedRows.length, actualRows.length);
-                              const diffs = [];
+                              
+                              interface ColumnDiff {
+                                colIndex: number;
+                                expected: string;
+                                actual: string;
+                              }
+                              
+                              interface RowDiff {
+                                rowIndex: number;
+                                columnDiffs: ColumnDiff[];
+                              }
+                              
+                              const diffs: RowDiff[] = [];
 
                               for (let i = 0; i < maxRows; i++) {
                                 const expectedRow = expectedRows[i] || [];
@@ -965,7 +977,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                                 const maxCols = Math.max(expectedRow.length, actualRow.length);
                                 
                                 let isRowMatch = true;
-                                const rowDiff = { rowIndex: i + 1, columnDiffs: [] as any[] };
+                                const rowDiff: RowDiff = { rowIndex: i + 1, columnDiffs: [] };
                                 
                                 for (let j = 0; j < maxCols; j++) {
                                   const expected = expectedRow[j] || '';
@@ -1023,7 +1035,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                                               <div className="text-xs text-dark-text-secondary">Row exists only in one result set</div>
                                             ) : (
                                               <div className="space-y-1">
-                                                {diff.columnDiffs.map((colDiff: any, colIndex: number) => (
+                                                {diff.columnDiffs.map((colDiff: ColumnDiff, colIndex: number) => (
                                                   <div key={colIndex} className="text-xs">
                                                     <span className="text-dark-text-secondary">Col {colDiff.colIndex}:</span>
                                                     <div className="ml-2">
