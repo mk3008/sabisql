@@ -88,7 +88,7 @@ export class SqlParserApi {
       this.logger.log(`[PARSE-SQL] SQL lines: ${sql.split('\n').map((line: string, i: number) => `${i + 1}: "${line}"`).join(' | ')}`);
 
       // Use rawsql-ts to parse SQL (dynamic import for ES modules)
-      const { SelectQueryParser, SelectableColumnCollector } = await import('rawsql-ts');
+      const { SelectQueryParser, SelectableColumnCollector, DuplicateDetectionMode } = await import('rawsql-ts');
 
       try {
         const query = SelectQueryParser.parse(sql);
@@ -175,7 +175,12 @@ export class SqlParserApi {
               if (cte && typeof cte === 'object' && 'query' in cte) {
                 const cteQuery = (cte as Record<string, unknown>).query;
                 try {
-                  const collector = new SelectableColumnCollector();
+                  const collector = new SelectableColumnCollector(
+                    null, // tableColumnResolver
+                    true, // includeWildCard - enables better resolution
+                    DuplicateDetectionMode.QualifiedNameOnly, // Use qualified names for better resolution
+                    { upstream: true, includeAllTables: true } // Enable full resolution
+                  );
                   // Type guard for rawsql-ts query object
                   if (this.isValidQueryObject(cteQuery)) {
                     // Type assertion for rawsql-ts SqlComponent - use unknown first for safety
@@ -185,17 +190,40 @@ export class SqlParserApi {
                   
                   this.logger.log(`[PARSE-SQL] CTE ${index} SelectableColumnCollector result: ${JSON.stringify(collectedColumns, null, 2)}`);
                   
-                  // Extract column names from collected columns
+                  // Extract column names with table resolution from collected columns
                   if (collectedColumns && Array.isArray(collectedColumns) && collectedColumns.length > 0) {
                     collectedColumns.forEach((col: unknown) => {
                       if (col && typeof col === 'object') {
                         const colObj = col as Record<string, unknown>;
+                        
+                        // Get column name
+                        let columnName = '';
                         if (typeof colObj.alias === 'string') {
-                          cteColumns.push(colObj.alias);
+                          columnName = colObj.alias;
                         } else if (typeof colObj.name === 'string') {
-                          cteColumns.push(colObj.name);
+                          columnName = colObj.name;
                         } else if (typeof colObj.columnName === 'string') {
-                          cteColumns.push(colObj.columnName);
+                          columnName = colObj.columnName;
+                        }
+                        
+                        // Get table name from qualifiedName.namespaces
+                        let tableName = '';
+                        if (colObj.value && typeof colObj.value === 'object') {
+                          const value = colObj.value as Record<string, unknown>;
+                          if (value.qualifiedName && typeof value.qualifiedName === 'object') {
+                            const qualifiedName = value.qualifiedName as Record<string, unknown>;
+                            if (qualifiedName.namespaces && Array.isArray(qualifiedName.namespaces) && qualifiedName.namespaces.length > 0) {
+                              const namespace = qualifiedName.namespaces[0] as Record<string, unknown>;
+                              if (typeof namespace.name === 'string') {
+                                tableName = namespace.name;
+                              }
+                            }
+                          }
+                        }
+                        
+                        if (columnName) {
+                          cteColumns.push(columnName);
+                          this.logger.log(`[PARSE-SQL] Found column: ${columnName} from table: ${tableName || 'unknown'}`);
                         }
                       } else if (typeof col === 'string') {
                         cteColumns.push(col);
@@ -386,7 +414,12 @@ export class SqlParserApi {
                 
                 // Extract columns from subquery using SelectableColumnCollector
                 try {
-                  const collector = new SelectableColumnCollector();
+                  const collector = new SelectableColumnCollector(
+                    null, // tableColumnResolver
+                    true, // includeWildCard - enables better resolution
+                    DuplicateDetectionMode.QualifiedNameOnly, // Use qualified names for better resolution
+                    { upstream: true, includeAllTables: true } // Enable full resolution
+                  );
                   if (this.isValidQueryObject(datasource.query) && isSqlComponent(datasource.query)) {
                     // Safe type guard ensures SqlComponent interface compatibility
                     collector.collect(datasource.query);

@@ -86,12 +86,12 @@ export class FilterConditionsEntity {
       // Parse the SQL to collect columns
       const query = SelectQueryParser.parse(mainModel.originalSql);
       
-      // Use SelectableColumnCollector with upstream: true
+      // Use SelectableColumnCollector with full resolution for table names
       const collector = new SelectableColumnCollector(
         null, // tableColumnResolver
-        false, // includeWildCard
-        DuplicateDetectionMode.ColumnNameOnly,
-        { upstream: true } // Enable upstream collection
+        true, // includeWildCard - enables better resolution
+        DuplicateDetectionMode.QualifiedNameOnly, // Use qualified names for better resolution
+        { upstream: true, includeAllTables: true } // Enable full resolution
       );
 
       const columns = collector.collect(query);
@@ -109,8 +109,8 @@ export class FilterConditionsEntity {
           template[columnName] = {} as Record<string, unknown>;
           console.log('[DEBUG] Set empty conditions for', columnName);
         } else if (columnName.includes('name') || columnName.includes('title') || columnName.includes('description')) {
-          // Text columns - empty condition
-          template[columnName] = {} as Record<string, unknown>;
+          // Text columns - include ilike condition template
+          template[columnName] = { ilike: '%a%' } as Record<string, unknown>;
         } else if (columnName.includes('date') || columnName.includes('time') || columnName.includes('created') || columnName.includes('updated')) {
           // Date/time columns - empty condition
           template[columnName] = {} as Record<string, unknown>;

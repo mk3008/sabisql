@@ -247,7 +247,7 @@ ${dep.sqlWithoutCte}
       const formatter = new SqlFormatter({
         preset: 'postgres',
         parameterStyle: forExecution ? 'indexed' : 'named',
-        keywordCase: 'lower',
+        keywordCase: 'upper',
         identifierEscape: { start: '"', end: '"' }
       });
 
