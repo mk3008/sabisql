@@ -249,7 +249,11 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, o
       {/* Results Header */}
       <div className="bg-dark-tertiary border-b border-dark-border-primary px-4 py-2 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-4">
-          <span className={`text-sm font-medium ${title.startsWith('CTE:') ? 'text-green-400' : 'text-primary-400'}`}>{title}</span>
+          <span className={`text-sm font-medium ${(() => {
+            const isCte = title.startsWith('CTE:');
+            console.log('[DEBUG] QueryResults title:', { title, isCte, colorClass: isCte ? 'text-green-400' : 'text-blue-400' });
+            return isCte ? 'text-green-400' : 'text-blue-400';
+          })()}`}>{title}</span>
           
           {((result as unknown as { success?: boolean })?.success || result?.status === 'completed') && (
             <span className="flex items-center gap-1 text-xs text-success">
