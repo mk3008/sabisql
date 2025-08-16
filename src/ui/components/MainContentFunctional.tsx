@@ -224,7 +224,8 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
 
     document.addEventListener('keydown', handleGlobalKeyDown);
     return () => document.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [state, execution, workspace, onSqlExecuted, showSuccess, showError, onAnalysisUpdated]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, execution, workspace, onSqlExecuted, showSuccess, showError, onAnalysisUpdated, cteDisplay.currentCte]);
   
   // Imperative interface
   useImperativeHandle(ref, () => ({
@@ -360,7 +361,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
     } catch (error) {
       showError?.(`Error executing CTE "${cteName}": ${error instanceof Error ? error.message : String(error)}`);
     }
-  }, [cteDisplay.currentCte, state, workspace, execution, showSuccess, showError, onSqlExecuted]);
+  }, [cteDisplay.currentCte, state, workspace, execution, showError, onSqlExecuted, setLastExecutedCte]);
 
   // Event handlers
   const handleKeyDown = (event: KeyboardEvent) => {

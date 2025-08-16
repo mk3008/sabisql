@@ -6,6 +6,7 @@
 import { SelectQueryParser, CTERegionDetector } from 'rawsql-ts';
 import type { ParseResult, QueryStructure, CteInfo } from '../types/sql-types.js';
 import { createSqlDecomposer } from './workspace-service.js';
+import { SqlModelEntity } from '../entities/sql-model.js';
 
 
 /**
@@ -255,7 +256,7 @@ export const buildCteExecutableSQL = async (sql: string, cteName: string): Promi
     const models = await decomposer.decomposeSql(sql, 'temp');
     
     // Find the target CTE model
-    const targetCteModel = models.find((model: any) => 
+    const targetCteModel = models.find((model: SqlModelEntity) => 
       model.type === 'cte' && model.name === cteName
     );
     
@@ -265,11 +266,11 @@ export const buildCteExecutableSQL = async (sql: string, cteName: string): Promi
     }
     
     // Get all CTE dependencies in execution order
-    const allCteModels = models.filter((model: any) => model.type === 'cte');
+    const allCteModels = models.filter((model: SqlModelEntity) => model.type === 'cte');
     const executionOrder = getCteDependencyOrder(targetCteModel, allCteModels);
     
     // Build WITH clause with all required dependencies
-    const withClauses = executionOrder.map((model: any) => 
+    const withClauses = executionOrder.map((model: SqlModelEntity) => 
       `${model.name} AS (\n${model.sqlWithoutCte}\n)`
     );
     
@@ -285,18 +286,18 @@ export const buildCteExecutableSQL = async (sql: string, cteName: string): Promi
 /**
  * Get CTE dependency order starting from target CTE
  */
-const getCteDependencyOrder = (targetCte: any, allCteModels: any[]): any[] => {
+const getCteDependencyOrder = (targetCte: SqlModelEntity, allCteModels: SqlModelEntity[]): SqlModelEntity[] => {
   const visited = new Set<string>();
-  const result: any[] = [];
+  const result: SqlModelEntity[] = [];
   
-  const visit = (cteModel: any) => {
+  const visit = (cteModel: SqlModelEntity) => {
     if (visited.has(cteModel.name)) return;
     visited.add(cteModel.name);
     
     // First visit all dependencies
     for (const dependency of cteModel.dependents) {
       if (dependency.type === 'cte') {
-        const depModel = allCteModels.find((model: any) => model.name === dependency.name);
+        const depModel = allCteModels.find((model: SqlModelEntity) => model.name === dependency.name);
         if (depModel) {
           visit(depModel);
         }
