@@ -18,6 +18,7 @@ import { DataTabResults } from './DataTabResults';
 import { useMainContentState } from '@ui/hooks/useMainContentState';
 import { useMainContentExecution } from '@ui/hooks/useMainContentExecution';
 import { useCteDisplay } from '@ui/hooks/useCteDisplay';
+import { buildCteExecutableSQL } from '../../core/services/sql-parsing-service.js';
 
 export interface MainContentRef {
   openValuesTab: () => void;
@@ -70,6 +71,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
   const containerRef = useRef<HTMLDivElement>(null);
   const [useSchemaCollector, setUseSchemaCollector] = useState<boolean>(true); // Default to true
   const [showErrorDetail, setShowErrorDetail] = useState<string | null>(null); // For error detail modal
+  const [lastExecutedCte, setLastExecutedCte] = useState<string | null>(null); // Track last executed CTE name
   
   // Load workspace tabs when workspace changes
   const workspaceId = workspace?.id;
@@ -211,6 +213,12 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
             }
           );
         }
+      } else if (event.altKey && event.key === 'Enter') {
+        event.preventDefault();
+        // Execute CTE if available and in origin tab
+        if (state.activeTab?.type === 'origin' && cteDisplay.currentCte && !state.isExecuting) {
+          handleCteExecution();
+        }
       }
     };
 
@@ -300,6 +308,60 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
     getWorkspace: () => workspace
   }), [state, execution, workspace, showSuccess, onAnalysisUpdated]);
   
+  // CTE execution handler - executes CTE and shows result in current origin tab
+  const handleCteExecution = useCallback(async () => {
+    if (!cteDisplay.currentCte || !state.activeTab || !workspace || state.activeTab.type !== 'origin') {
+      return;
+    }
+
+    const cteName = cteDisplay.currentCte;
+    const sql = state.activeTab.content;
+
+    try {
+      // Build executable SQL for the CTE
+      const executableSql = await buildCteExecutableSQL(sql, cteName);
+      
+      if (!executableSql) {
+        showError?.(`Failed to build executable SQL for CTE: ${cteName}`);
+        return;
+      }
+
+      // Create a temporary tab object for execution (not added to tab list)
+      const tempCteTab = {
+        id: state.activeTab.id, // Use same ID as origin tab
+        title: state.activeTab.title,
+        type: 'origin' as const,
+        content: executableSql, // Use the executable CTE SQL
+        isDirty: false
+      };
+
+      // Execute the CTE query and show results in current origin tab
+      state.setIsExecuting(true);
+      state.setResultsVisible(true);
+      
+      execution.executeQuery(
+        tempCteTab,
+        workspace,
+        state.tabModelMap,
+        (result) => {
+          // Set the result on the current origin tab
+          state.setTabQueryResult(state.activeTab!.id, result);
+          state.setResultsVisible(true);
+          state.setIsExecuting(false);
+          setLastExecutedCte(cteName); // Track that this was a CTE execution
+        },
+        (error) => {
+          state.setIsExecuting(false);
+          showError?.(error);
+        },
+        onSqlExecuted
+      );
+
+    } catch (error) {
+      showError?.(`Error executing CTE "${cteName}": ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }, [cteDisplay.currentCte, state, workspace, execution, showSuccess, showError, onSqlExecuted]);
+
   // Event handlers
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey && event.key === 'Enter') {
@@ -373,6 +435,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
               state.setTabQueryResult(state.activeTab!.id, result);
               state.setResultsVisible(true);
               state.setIsExecuting(false);
+              setLastExecutedCte(null); // Clear CTE tracking for full query execution
             },
             (error) => {
               state.setIsExecuting(false);
@@ -390,6 +453,14 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
       if (state.activeTab?.isDirty && state.activeTabId) {
         state.saveTab(state.activeTabId, workspace || undefined);
         showSuccess?.('Tab saved');
+      }
+    } else if (event.altKey && event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      
+      // Execute CTE if available and in origin tab
+      if (state.activeTab?.type === 'origin' && cteDisplay.currentCte && !state.isExecuting) {
+        handleCteExecution();
       }
     }
   };
@@ -594,7 +665,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                       className="px-3 py-1 bg-success text-white rounded hover:bg-green-600 transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Run Query (Ctrl+Enter)"
                     >
-                      {state.isExecuting ? 'Running...' : 'Run'}
+                      Run
                     </button>
                     
                     <button 
@@ -671,7 +742,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                       className="px-3 py-1 bg-success text-white rounded hover:bg-green-600 transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Execute root query and compare with expected values"
                     >
-                      {state.isExecuting ? 'Running...' : 'Run & Compare'}
+                      Run & Compare
                     </button>
                     
                     <button 
@@ -700,17 +771,8 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
               /* Default Toolbar for root/CTE tabs */
               <div className="bg-dark-secondary border-b border-dark-border-primary px-4 py-2">
                 <div className="flex items-center justify-between">
-                  {/* Left side - CTE name display and validation errors */}
+                  {/* Left side - validation errors */}
                   <div className="flex items-center gap-2 text-sm min-h-[24px] flex-1 min-w-0 overflow-hidden">
-                    {/* CTE name display - only show for origin tab */}
-                    {state.activeTab?.type === 'origin' && (
-                      <div className="flex items-center gap-2 px-3 py-1 bg-blue-900/30 border border-blue-500/50 rounded-md">
-                        <span className="text-blue-400 text-xs font-medium">CTE:</span>
-                        <span className={`font-mono text-sm ${cteDisplay.currentCte ? 'text-blue-200' : 'text-gray-500'}`}>
-                          {cteDisplay.currentCte || 'null'}
-                        </span>
-                      </div>
-                    )}
                     
                     {/* Validation errors */}
                     {(() => {
@@ -789,6 +851,23 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                   
                   {/* Right side - buttons */}
                   <div className="flex items-center gap-2">
+                    {/* CTE display and execution - only show for origin tab */}
+                    {state.activeTab?.type === 'origin' && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-dark-text-secondary">
+                          CTE: <span className="text-dark-text-white font-medium">{cteDisplay.currentCte || 'null'}</span>
+                        </span>
+                        <button
+                          disabled={!cteDisplay.currentCte || state.isExecuting}
+                          onClick={handleCteExecution}
+                          className="px-3 py-1 bg-success text-white rounded hover:bg-green-600 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                          title={cteDisplay.currentCte ? `Execute CTE: ${cteDisplay.currentCte} (Alt+Enter)` : 'No CTE detected'}
+                        >
+                          Run CTE
+                        </button>
+                      </div>
+                    )}
+                    
                     <button 
                       onClick={() => {
                         if (state.activeTab && workspace && !state.isExecuting) {
@@ -802,6 +881,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                               state.setTabQueryResult(state.activeTab!.id, result);
                               state.setResultsVisible(true);
                               state.setIsExecuting(false);
+                              setLastExecutedCte(null); // Clear CTE tracking for full query execution
                             },
                             (error) => {
                               state.setIsExecuting(false);
@@ -812,10 +892,10 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                         }
                       }}
                       disabled={state.isExecuting}
-                      className="px-3 py-1 bg-success text-white rounded hover:bg-green-600 transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3 py-1 bg-primary-600 text-white rounded hover:bg-primary-700 transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Run Query (Ctrl+Enter)"
                     >
-                      {state.isExecuting ? 'Running...' : 'Run'}
+                      Run Query
                     </button>
                     
                     <button 
@@ -1091,6 +1171,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                         result={state.activeTab.queryResult || null}
                         isVisible={true}
                         onClose={() => state.closeResults()}
+                        title={lastExecutedCte ? `CTE: ${lastExecutedCte} Results` : "Query Results"}
                       />
                     </div>
                   ) : null}

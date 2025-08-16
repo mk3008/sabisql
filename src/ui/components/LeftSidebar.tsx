@@ -40,6 +40,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   void _showSuccess;
   const { isLoading } = useWorkspace();
   const [_isValidating, _setIsValidating] = useState(false);
+  const [debugMode, setDebugMode] = useState(false); // Debug display toggle, default OFF
   
   // Fallback state management when workspace is not available
   const [fallbackCollapsed, setFallbackCollapsed] = useState({
@@ -216,6 +217,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         
         {isSqlModelsExpanded && (
           <>
+            {/* Debug Mode Toggle */}
+            <div className="mb-3">
+              <button 
+                onClick={() => setDebugMode(!debugMode)}
+                className={`w-full px-3 py-2 rounded transition-colors text-sm flex items-center gap-2 ${
+                  debugMode 
+                    ? 'bg-primary-600 text-white hover:bg-primary-700' 
+                    : 'bg-dark-hover text-dark-text-primary hover:bg-dark-active'
+                }`}
+                title="Toggle debug display mode (shows all models vs origin only)"
+              >
+                Debug: {debugMode ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
             {/* Validate Schema Button */}
             <div className="mb-3">
               <button 
@@ -228,7 +244,6 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 disabled={_isValidating || !workspace}
                 title="Static analysis of schema and CTE dependencies for all SQL models"
               >
-                <span>{_isValidating ? '⏳' : '🔧'}</span>
                 {_isValidating ? 'Analyzing...' : 'Static Analyze'}
               </button>
             </div>
@@ -244,6 +259,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               isValuesTabActive={activeTabId === 'values'}
               isExpectTabActive={activeTabId === 'expect'}
               workspace={workspace || undefined}
+              debugMode={debugMode}
             />
           </>
         )}

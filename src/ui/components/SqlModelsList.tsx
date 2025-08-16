@@ -17,6 +17,7 @@ interface SqlModelsListProps {
   isValuesTabActive?: boolean;
   isExpectTabActive?: boolean;
   workspace?: WorkspaceEntity; // WorkspaceEntity for validation results
+  debugMode?: boolean; // Debug mode to control display of additional items
 }
 
 export const SqlModelsList: React.FC<SqlModelsListProps> = ({ 
@@ -27,8 +28,10 @@ export const SqlModelsList: React.FC<SqlModelsListProps> = ({
   onOpenExpectTab,
   isValuesTabActive = false,
   isExpectTabActive = false,
-  workspace
+  workspace,
+  debugMode = true
 }) => {
+  
   DebugLogger.debug('SqlModelsList', `render - selectedModelName: ${selectedModelName}, isValuesTabActive: ${isValuesTabActive}`);
   DebugLogger.debug('SqlModelsList', `workspace validation results available: ${!!workspace?.getValidationResult}`);
   
@@ -97,7 +100,15 @@ export const SqlModelsList: React.FC<SqlModelsListProps> = ({
               return (
                 <div
                   key={model.name}
-                  onClick={() => onModelClick?.(model)}
+                  onClick={() => {
+                    if (!debugMode) {
+                      // In debug OFF mode, create a virtual origin model
+                      const originModel = { ...model, name: 'origin', type: 'origin' as const };
+                      onModelClick?.(originModel as SqlModelEntity);
+                    } else {
+                      onModelClick?.(model);
+                    }
+                  }}
                   className={`
                     p-2 cursor-pointer relative
                     ${isSelected
@@ -109,7 +120,7 @@ export const SqlModelsList: React.FC<SqlModelsListProps> = ({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="text-xs">📄</span>
-                      <span className="text-sm font-medium">*root</span>
+                      <span className="text-sm font-medium">{debugMode ? '*root' : 'origin'}</span>
                       {renderValidationIndicator(model.name)}
                     </div>
                     {model.dependents.length > 0 && (
@@ -127,73 +138,79 @@ export const SqlModelsList: React.FC<SqlModelsListProps> = ({
             })}
           </div>
           
-          {/* Origin Query - Original query without WITH clause removal */}
-          <div className="mt-2">
-            <div
-              onClick={() => {
-                if (mainModels[0]) {
-                  // Create a pseudo model for origin that reuses main model's structure
-                  const originModel = { ...mainModels[0], name: 'origin', type: 'origin' as const };
-                  onModelClick?.(originModel as SqlModelEntity);
-                }
-              }}
-              className={`
-                p-2 cursor-pointer relative
-                ${!selectionState.isValuesTabActive && selectionState.selectedModelName === 'origin'
-                  ? 'bg-dark-hover text-dark-text-white border-l-2 border-primary-600' 
-                  : 'hover:bg-dark-hover text-dark-text-primary'
-                }
-              `}
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-xs">📋</span>
-                <span className="text-sm font-medium">*origin</span>
+          {/* Origin Query - Original query without WITH clause removal - only show in debug mode */}
+          {debugMode && (
+            <div className="mt-2">
+              <div
+                onClick={() => {
+                  if (mainModels[0]) {
+                    // Create a pseudo model for origin that reuses main model's structure
+                    const originModel = { ...mainModels[0], name: 'origin', type: 'origin' as const };
+                    onModelClick?.(originModel as SqlModelEntity);
+                  }
+                }}
+                className={`
+                  p-2 cursor-pointer relative
+                  ${!selectionState.isValuesTabActive && selectionState.selectedModelName === 'origin'
+                    ? 'bg-dark-hover text-dark-text-white border-l-2 border-primary-600' 
+                    : 'hover:bg-dark-hover text-dark-text-primary'
+                  }
+                `}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs">📋</span>
+                  <span className="text-sm font-medium">*origin</span>
+                </div>
               </div>
             </div>
-          </div>
+          )}
           
-          {/* Values Test Data - under Main Query */}
-          <div className="mt-2">
-            <div
-              onClick={() => onOpenValuesTab?.()}
-              className={`
-                p-2 cursor-pointer relative
-                ${isValuesTabActive 
-                  ? 'bg-dark-hover text-dark-text-white border-l-2 border-primary-600' 
-                  : 'hover:bg-dark-hover text-dark-text-primary'
-                }
-              `}
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-xs">📊</span>
-                <span className="text-sm font-medium">*data</span>
+          {/* Values Test Data - under Main Query - only show in debug mode */}
+          {debugMode && (
+            <div className="mt-2">
+              <div
+                onClick={() => onOpenValuesTab?.()}
+                className={`
+                  p-2 cursor-pointer relative
+                  ${isValuesTabActive 
+                    ? 'bg-dark-hover text-dark-text-white border-l-2 border-primary-600' 
+                    : 'hover:bg-dark-hover text-dark-text-primary'
+                  }
+                `}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs">📊</span>
+                  <span className="text-sm font-medium">*data</span>
+                </div>
               </div>
             </div>
-          </div>
+          )}
           
-          {/* Expected Values - for test result validation */}
-          <div className="mt-2">
-            <div
-              onClick={() => onOpenExpectTab?.()}
-              className={`
-                p-2 cursor-pointer relative
-                ${isExpectTabActive 
-                  ? 'bg-dark-hover text-dark-text-white border-l-2 border-primary-600' 
-                  : 'hover:bg-dark-hover text-dark-text-primary'
-                }
-              `}
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-xs">🎯</span>
-                <span className="text-sm font-medium">*expect</span>
+          {/* Expected Values - for test result validation - only show in debug mode */}
+          {debugMode && (
+            <div className="mt-2">
+              <div
+                onClick={() => onOpenExpectTab?.()}
+                className={`
+                  p-2 cursor-pointer relative
+                  ${isExpectTabActive 
+                    ? 'bg-dark-hover text-dark-text-white border-l-2 border-primary-600' 
+                    : 'hover:bg-dark-hover text-dark-text-primary'
+                  }
+                `}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs">🎯</span>
+                  <span className="text-sm font-medium">*expect</span>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
-      {/* CTE Section */}
-      {cteModels.length > 0 && (
+      {/* CTE Section - only show in debug mode */}
+      {debugMode && cteModels.length > 0 && (
         <div>
           <h4 className="text-xs font-medium text-dark-text-secondary uppercase mb-2">
             CTEs ({cteModels.length})

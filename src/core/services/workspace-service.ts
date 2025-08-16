@@ -263,7 +263,7 @@ export const validateWorkspaceParams = (params: CreateWorkspaceParams): string[]
 };
 
 // Pure function to create decomposer dependencies
-const createSqlDecomposer = (): SqlDecomposerUseCase => {
+export const createSqlDecomposer = (): SqlDecomposerUseCase => {
   const parser = new SqlDecomposerParser();
   const analyzer = new CteDependencyAnalyzerAdapter();
   return new SqlDecomposerUseCase(parser, analyzer);

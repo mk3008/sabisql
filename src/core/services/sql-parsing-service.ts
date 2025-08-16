@@ -5,6 +5,7 @@
 
 import { SelectQueryParser, CTERegionDetector } from 'rawsql-ts';
 import type { ParseResult, QueryStructure, CteInfo } from '../types/sql-types.js';
+import { createSqlDecomposer } from './workspace-service.js';
 
 
 /**
@@ -240,6 +241,76 @@ export const validateSQL = (sql: string): { isValid: boolean; errors: string[] }
     errors: parseResult.structure.errorMessages
   };
 };
+
+/**
+ * Build executable SQL for a specific CTE by resolving its dependencies
+ * @param sql Full SQL query containing CTEs
+ * @param cteName Name of the CTE to execute
+ * @returns Executable SQL with proper WITH clause for the target CTE
+ */
+export const buildCteExecutableSQL = async (sql: string, cteName: string): Promise<string | null> => {
+  try {
+    // Use existing SqlDecomposer to parse and decompose the SQL
+    const decomposer = createSqlDecomposer();
+    const models = await decomposer.decomposeSql(sql, 'temp');
+    
+    // Find the target CTE model
+    const targetCteModel = models.find((model: any) => 
+      model.type === 'cte' && model.name === cteName
+    );
+    
+    if (!targetCteModel) {
+      console.warn(`CTE "${cteName}" not found in SQL`);
+      return null;
+    }
+    
+    // Get all CTE dependencies in execution order
+    const allCteModels = models.filter((model: any) => model.type === 'cte');
+    const executionOrder = getCteDependencyOrder(targetCteModel, allCteModels);
+    
+    // Build WITH clause with all required dependencies
+    const withClauses = executionOrder.map((model: any) => 
+      `${model.name} AS (\n${model.sqlWithoutCte}\n)`
+    );
+    
+    const withClause = `WITH ${withClauses.join(',\n')}`;
+    return `${withClause}\nSELECT * FROM ${cteName}`;
+    
+  } catch (error) {
+    console.warn('Failed to build CTE executable SQL:', error);
+    return null;
+  }
+};
+
+/**
+ * Get CTE dependency order starting from target CTE
+ */
+const getCteDependencyOrder = (targetCte: any, allCteModels: any[]): any[] => {
+  const visited = new Set<string>();
+  const result: any[] = [];
+  
+  const visit = (cteModel: any) => {
+    if (visited.has(cteModel.name)) return;
+    visited.add(cteModel.name);
+    
+    // First visit all dependencies
+    for (const dependency of cteModel.dependents) {
+      if (dependency.type === 'cte') {
+        const depModel = allCteModels.find((model: any) => model.name === dependency.name);
+        if (depModel) {
+          visit(depModel);
+        }
+      }
+    }
+    
+    // Then add this CTE
+    result.push(cteModel);
+  };
+  
+  visit(targetCte);
+  return result;
+};
+
 
 /**
  * Format SQL using rawsql-ts formatter

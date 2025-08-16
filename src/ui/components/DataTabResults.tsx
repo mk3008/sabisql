@@ -190,7 +190,7 @@ const ResultGrid: React.FC<ResultGridProps> = ({ title, result, isCollapsed, onT
           {status === 'completed' && (
             <>
               <span>Rows: {result?.stats?.rowsReturned ?? (result as unknown as { rowCount?: number })?.rowCount ?? rows.length ?? 0}</span>
-              <span>Time: {result?.stats?.executionTimeMs ?? (result as unknown as { executionTime?: number })?.executionTime ?? 0}ms</span>
+              <span>Time: {Math.round(result?.stats?.executionTimeMs ?? (result as unknown as { executionTime?: number })?.executionTime ?? 0)}ms</span>
             </>
           )}
         </div>

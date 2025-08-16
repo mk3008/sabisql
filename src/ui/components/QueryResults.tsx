@@ -15,9 +15,10 @@ interface QueryResultsProps {
   result: QueryExecutionResult | null;
   isVisible: boolean;
   onClose: () => void;
+  title?: string; // Optional title for the results header
 }
 
-export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, onClose }) => {
+export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, onClose, title = "Query Results" }) => {
   // Handle both old and new result formats at component level
   const rows = result?.rows || (result as unknown as { data?: readonly unknown[] })?.data || [];
   const status = result?.status || ((result as unknown as { success?: boolean })?.success ? 'completed' : 'failed');
@@ -248,7 +249,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, o
       {/* Results Header */}
       <div className="bg-dark-tertiary border-b border-dark-border-primary px-4 py-2 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-4">
-          <span className="text-sm font-medium text-dark-text-white">Query Results</span>
+          <span className={`text-sm font-medium ${title.startsWith('CTE:') ? 'text-green-400' : 'text-primary-400'}`}>{title}</span>
           
           {((result as unknown as { success?: boolean })?.success || result?.status === 'completed') && (
             <span className="flex items-center gap-1 text-xs text-success">
@@ -270,7 +271,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, o
             {((result as unknown as { success?: boolean })?.success || result?.status === 'completed') && (
               <>
                 <span>Rows: {result?.stats?.rowsReturned ?? (result as unknown as { rowCount?: number })?.rowCount ?? rows.length ?? 0}</span>
-                <span>Time: {result?.stats?.executionTimeMs ?? (result as unknown as { executionTime?: number })?.executionTime ?? 0}ms</span>
+                <span>Time: {Math.round(result?.stats?.executionTimeMs ?? (result as unknown as { executionTime?: number })?.executionTime ?? 0)}ms</span>
               </>
             )}
           </div>
