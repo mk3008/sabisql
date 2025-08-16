@@ -1,9 +1,10 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useCallback } from 'react';
 import Editor, { Monaco } from '@monaco-editor/react';
 import { editor } from 'monaco-editor';
 import { useEditor } from '../context/EditorContext';
 import { WorkspaceEntity } from '@shared/types';
 import { DebugLogger } from '../../utils/debug-logger';
+import { getCteAtCursor } from '../../core/services/sql-parsing-service.js';
 
 // Global flag to ensure theme is only defined once across all editor instances
 let globalThemeInitialized = false;
@@ -22,6 +23,7 @@ interface MonacoEditorProps {
   refreshTrigger?: number;
   // jumpToPosition?: number; // Position jump temporarily disabled
   searchTerm?: string; // Term to search for in the editor
+  onCursorPositionChange?: (cteName: string | null) => void;
 }
 
 export const MonacoEditor: React.FC<MonacoEditorProps> = ({
@@ -37,7 +39,8 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   workspace,
   refreshTrigger = 0,
   // jumpToPosition, // Position jump temporarily disabled
-  searchTerm
+  searchTerm,
+  onCursorPositionChange
 }) => {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
@@ -45,6 +48,16 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   
   // Suppress unused variable warning for refreshTrigger (may be used in future for forced refreshes)
   void refreshTrigger;
+
+  // Handle cursor position changes and CTE detection
+  const handleCursorPositionChange = useCallback((line: number, column: number) => {
+    if (onCursorPositionChange && language === 'sql' && editorRef.current) {
+      // Get the latest content directly from the editor
+      const currentContent = editorRef.current.getValue();
+      const cteName = getCteAtCursor(currentContent, line, column);
+      onCursorPositionChange(cteName);
+    }
+  }, [onCursorPositionChange, language]);
   
   // Debug: Log when component mounts/unmounts
   useEffect(() => {
@@ -244,6 +257,14 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
       }
     }
   }
+
+    // Add cursor position change listener for CTE detection
+    if (onCursorPositionChange) {
+      editor.onDidChangeCursorPosition((e) => {
+        const position = e.position;
+        handleCursorPositionChange(position.lineNumber, position.column);
+      });
+    }
 
     // Add keyboard event listener for shortcuts
     if (onKeyDown) {

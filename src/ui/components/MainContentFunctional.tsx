@@ -17,6 +17,7 @@ import { DataTabResults } from './DataTabResults';
 // Import hooks
 import { useMainContentState } from '@ui/hooks/useMainContentState';
 import { useMainContentExecution } from '@ui/hooks/useMainContentExecution';
+import { useCteDisplay } from '@ui/hooks/useCteDisplay';
 
 export interface MainContentRef {
   openValuesTab: () => void;
@@ -59,6 +60,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
   // Use hooks for all state and logic
   const state = useMainContentState();
   const execution = useMainContentExecution();
+  const cteDisplay = useCteDisplay();
   
   // Local UI state
   const tabContainerRef = useRef<HTMLDivElement>(null);
@@ -85,6 +87,11 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
   useEffect(() => {
     onActiveTabChange?.(state.activeTabId);
     
+    // Clear CTE display when tab changes to non-origin tab
+    if (state.activeTab?.type !== 'origin') {
+      cteDisplay.clearCte();
+    }
+    
     // Auto-scroll to active tab
     if (state.activeTabId && tabContainerRef.current) {
       const tabContainer = tabContainerRef.current;
@@ -103,7 +110,7 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
         }
       }
     }
-  }, [state.activeTabId, onActiveTabChange]);
+  }, [state.activeTabId, state.activeTab?.type, onActiveTabChange, cteDisplay]);
   
   // Handle keyboard shortcuts
   useEffect(() => {
@@ -693,8 +700,19 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
               /* Default Toolbar for root/CTE tabs */
               <div className="bg-dark-secondary border-b border-dark-border-primary px-4 py-2">
                 <div className="flex items-center justify-between">
-                  {/* Left side - validation errors */}
+                  {/* Left side - CTE name display and validation errors */}
                   <div className="flex items-center gap-2 text-sm min-h-[24px] flex-1 min-w-0 overflow-hidden">
+                    {/* CTE name display - only show for origin tab */}
+                    {state.activeTab?.type === 'origin' && (
+                      <div className="flex items-center gap-2 px-3 py-1 bg-blue-900/30 border border-blue-500/50 rounded-md">
+                        <span className="text-blue-400 text-xs font-medium">CTE:</span>
+                        <span className={`font-mono text-sm ${cteDisplay.currentCte ? 'text-blue-200' : 'text-gray-500'}`}>
+                          {cteDisplay.currentCte || 'null'}
+                        </span>
+                      </div>
+                    )}
+                    
+                    {/* Validation errors */}
                     {(() => {
                       // Get validation error for current tab
                       if (!workspace || !state.activeTab || (state.activeTab.type !== 'main' && state.activeTab.type !== 'cte')) {
@@ -854,6 +872,14 @@ const MainContentFunctionalComponent = forwardRef<MainContentRef, MainContentPro
                   onChange={(value) => {
                     DebugLogger.debug('MainContentFunctional', `Monaco onChange for tab: ${state.activeTab!.id}, length: ${value.length}`);
                     state.updateTabContent(state.activeTab!.id, value);
+                  }}
+                  onCursorPositionChange={(cteName) => {
+                    // Only detect CTE for origin tab
+                    if (state.activeTab?.type === 'origin') {
+                      cteDisplay.setCurrentCte(cteName);
+                    } else {
+                      cteDisplay.setCurrentCte(null);
+                    }
                   }}
                   language="sql"
                   height="100%"

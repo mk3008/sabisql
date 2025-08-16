@@ -65,6 +65,27 @@ This file serves as an agent directory for Claude Code when working with this re
 
 ---
 
+## Specialist Agents (Used via dev-coordinator delegation)
+
+These agents are typically called automatically by **dev-coordinator** based on the scope of your development task:
+
+### 🔵 core-logic-assistant
+**Purpose**: Core/Domain layer development specialist  
+**Use for**: Business logic, entities, services, use cases  
+**What it does**: Specializes in Core/Domain layer development - entities, commands, use cases, and business logic without touching UI components.
+
+### 🟣 ui-component-assistant
+**Purpose**: UI/Component layer development specialist  
+**Use for**: React components, hooks, styling  
+**What it does**: Specializes in UI/Component layer development - React components, hooks, and styling without touching business logic.
+
+### 🟠 integration-assistant
+**Purpose**: Cross-layer integration specialist  
+**Use for**: ViewModels, DI container, adapters, data flow  
+**What it does**: Specializes in cross-layer integration - ViewModels, DI container, adapters, and data flow between layers.
+
+---
+
 ## ⚠️ Important: Task Tool Usage
 
 When using the Task tool to call agents, be aware of the distinction between **analysis agents** and **implementation agents**:
