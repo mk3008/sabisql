@@ -4,7 +4,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { editor } from 'monaco-editor';
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { configureMonacoSqlLanguage } from '../services/monaco-sql-config';
 
 export interface MonacoEditorProps {
@@ -39,7 +39,7 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   autoFormat = true
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [isEditorReady, setIsEditorReady] = useState(false);
 
   // Initialize Monaco Editor
@@ -52,7 +52,7 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
         await configureMonacoSqlLanguage();
 
         // Create editor instance
-        const editorInstance = editor.create(containerRef.current!, {
+        const editorInstance = monaco.editor.create(containerRef.current!, {
           value,
           language,
           theme: theme === 'dark' ? 'vs-dark' : theme === 'high-contrast' ? 'hc-black' : 'vs',
@@ -93,7 +93,7 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
 
         // Add execute command (Ctrl+Enter)
         if (onExecute) {
-          editorInstance.addCommand(editor.KeyMod.CtrlCmd | editor.KeyCode.Enter, () => {
+          editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
             const currentValue = editorInstance.getValue();
             const selection = editorInstance.getSelection();
             

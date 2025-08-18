@@ -3,7 +3,7 @@
  * PostgreSQL-specific syntax highlighting and auto-completion
  */
 
-import { languages, editor } from 'monaco-editor';
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
 // PostgreSQL keywords and functions
 const POSTGRESQL_KEYWORDS = [
@@ -83,7 +83,7 @@ const POSTGRESQL_TYPES = [
 ];
 
 // Language configuration
-const SQL_LANGUAGE_CONFIG: languages.LanguageConfiguration = {
+const SQL_LANGUAGE_CONFIG: monaco.languages.LanguageConfiguration = {
   comments: {
     lineComment: '--',
     blockComment: ['/*', '*/']
@@ -116,7 +116,7 @@ const SQL_LANGUAGE_CONFIG: languages.LanguageConfiguration = {
 };
 
 // Token provider for syntax highlighting
-const SQL_TOKEN_PROVIDER: languages.IMonarchLanguage = {
+const SQL_TOKEN_PROVIDER: monaco.languages.IMonarchLanguage = {
   defaultToken: '',
   tokenPostfix: '.sql',
   ignoreCase: true,
@@ -208,7 +208,7 @@ const SQL_TOKEN_PROVIDER: languages.IMonarchLanguage = {
 };
 
 // Completion item provider
-const createSqlCompletionProvider = (): languages.CompletionItemProvider => ({
+const createSqlCompletionProvider = (): monaco.languages.CompletionItemProvider => ({
   provideCompletionItems: (model, position) => {
     const word = model.getWordUntilPosition(position);
     const range = {
@@ -218,11 +218,11 @@ const createSqlCompletionProvider = (): languages.CompletionItemProvider => ({
       endColumn: word.endColumn
     };
 
-    const suggestions: languages.CompletionItem[] = [
+    const suggestions: monaco.languages.CompletionItem[] = [
       // Keywords
       ...POSTGRESQL_KEYWORDS.map(keyword => ({
         label: keyword,
-        kind: languages.CompletionItemKind.Keyword,
+        kind: monaco.languages.CompletionItemKind.Keyword,
         insertText: keyword,
         range
       })),
@@ -230,16 +230,16 @@ const createSqlCompletionProvider = (): languages.CompletionItemProvider => ({
       // Functions
       ...POSTGRESQL_FUNCTIONS.map(func => ({
         label: func,
-        kind: languages.CompletionItemKind.Function,
+        kind: monaco.languages.CompletionItemKind.Function,
         insertText: `${func}()`,
-        insertTextRules: languages.CompletionItemInsertTextRule.InsertAsSnippet,
+        insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range
       })),
       
       // Types
       ...POSTGRESQL_TYPES.map(type => ({
         label: type,
-        kind: languages.CompletionItemKind.TypeParameter,
+        kind: monaco.languages.CompletionItemKind.TypeParameter,
         insertText: type,
         range
       }))
@@ -252,16 +252,16 @@ const createSqlCompletionProvider = (): languages.CompletionItemProvider => ({
 // Configure Monaco Editor for SQL
 export const configureMonacoSqlLanguage = async (): Promise<void> => {
   // Register language configuration
-  languages.setLanguageConfiguration('sql', SQL_LANGUAGE_CONFIG);
+  monaco.languages.setLanguageConfiguration('sql', SQL_LANGUAGE_CONFIG);
 
   // Register token provider
-  languages.setMonarchTokensProvider('sql', SQL_TOKEN_PROVIDER);
+  monaco.languages.setMonarchTokensProvider('sql', SQL_TOKEN_PROVIDER);
 
   // Register completion provider
-  languages.registerCompletionItemProvider('sql', createSqlCompletionProvider());
+  monaco.languages.registerCompletionItemProvider('sql', createSqlCompletionProvider());
 
   // Register formatting provider (placeholder for future rawsql-ts integration)
-  languages.registerDocumentFormattingEditProvider('sql', {
+  monaco.languages.registerDocumentFormattingEditProvider('sql', {
     provideDocumentFormattingEdits: () => {
       // TODO: Integrate with rawsql-ts formatting service
       return [];
