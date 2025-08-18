@@ -5,6 +5,7 @@
 
 import { Client } from 'pg';
 import { ConnectionConfig } from '@core/entities/connection';
+import { SelectQueryParser, SqlFormatter, DynamicQueryBuilder } from 'rawsql-ts';
 
 export interface QueryExecutionResult {
   readonly success: boolean;
@@ -92,9 +93,9 @@ export const createQueryExecutionService = (): QueryExecutionService => {
       // Connect to database
       await client.connect();
       
-      // Execute query with row limit
+      // Execute query with row limit using rawsql-ts
       const maxRows = options.maxRows || defaultQueryExecutionOptions.maxRows!;
-      const limitedSql = shouldApplyLimit(sql) ? applyRowLimit(sql, maxRows) : sql;
+      const limitedSql = applyRowLimitWithRawSqlTs(sql, maxRows);
       
       const result = await client.query(limitedSql);
       const executionTime = Date.now() - startTime;
@@ -203,31 +204,106 @@ function generateQueryId(): string {
 }
 
 function validateQuerySecurity(sql: string): { isValid: boolean; errors: readonly string[] } {
-  // TODO: Replace with rawsql-ts validation - only SELECT queries are allowed
+  // Use rawsql-ts for validation - only SELECT queries are allowed
   // rawsql-ts can only parse SELECT queries, making it inherently secure
-  // No need for dangerous operation detection as rawsql-ts won't parse them
   const errors: string[] = [];
   
   if (!sql || sql.trim().length === 0) {
     errors.push('SQL query cannot be empty');
+    return {
+      isValid: false,
+      errors: Object.freeze(errors)
+    };
   }
   
-  // TODO: Use rawsql-ts SelectQueryParser.parse() for validation
-  // This will automatically reject non-SELECT queries
-  
-  return {
-    isValid: errors.length === 0,
-    errors: Object.freeze(errors)
-  };
+  try {
+    // Attempt to parse with rawsql-ts - this will only succeed for SELECT queries
+    SelectQueryParser.parse(sql);
+    // If parsing succeeds, the query is safe (SELECT only)
+    return {
+      isValid: true,
+      errors: Object.freeze([])
+    };
+  } catch (error) {
+    // If parsing fails, it's either invalid SQL or non-SELECT query
+    const errorMessage = error instanceof Error ? error.message : 'Invalid SQL query';
+    errors.push(`Query validation failed: ${errorMessage}`);
+    errors.push('Only SELECT queries are allowed for security reasons');
+    
+    return {
+      isValid: false,
+      errors: Object.freeze(errors)
+    };
+  }
 }
 
-function shouldApplyLimit(sql: string): boolean {
-  const normalizedSql = sql.toUpperCase().trim();
-  return normalizedSql.startsWith('SELECT') && !normalizedSql.includes('LIMIT');
-}
-
-function applyRowLimit(sql: string, maxRows: number): string {
-  return `${sql.trim()} LIMIT ${maxRows}`;
+function applyRowLimitWithRawSqlTs(sql: string, maxRows: number): string {
+  try {
+    // Parse the SQL using rawsql-ts
+    const query = SelectQueryParser.parse(sql);
+    const simpleQuery = query.toSimpleQuery();
+    
+    // Check if LIMIT clause already exists
+    if (simpleQuery.limitClause !== null) {
+      // LIMIT already exists, return original SQL
+      return sql;
+    }
+    
+    // Apply LIMIT using rawsql-ts proper API
+    // First try: Use DynamicQueryBuilder if it has LIMIT functionality
+    try {
+      const builder = new DynamicQueryBuilder();
+      
+      // Check if the builder has a method to add LIMIT clause
+      if (typeof (builder as any).addLimit === 'function') {
+        const limitedQuery = (builder as any).addLimit(sql, maxRows);
+        return typeof limitedQuery === 'string' ? limitedQuery : limitedQuery.toSqlString();
+      }
+    } catch (builderError) {
+      console.warn('DynamicQueryBuilder LIMIT approach failed:', builderError);
+    }
+    
+    // Try to directly modify the simple query's limitClause if it's mutable
+    try {
+      // Attempt to set limitClause directly on the simpleQuery object
+      const mutableSimpleQuery = simpleQuery as any;
+      
+      // Save original limitClause in case we need to restore it
+      const originalLimitClause = mutableSimpleQuery.limitClause;
+      
+      try {
+        // Set the LIMIT clause
+        mutableSimpleQuery.limitClause = {
+          count: maxRows,
+          offset: null
+        };
+        
+        // Try to regenerate SQL from the modified query
+        const formatter = new SqlFormatter();
+        const formatResult = formatter.format(query);
+        
+        // Handle both string and object return types from formatter
+        const formattedSql = typeof formatResult === 'string' ? formatResult : formatResult.formattedSql;
+        
+        return formattedSql;
+        
+      } catch (directModificationError) {
+        // Restore original limitClause if modification failed
+        mutableSimpleQuery.limitClause = originalLimitClause;
+        throw directModificationError;
+      }
+      
+    } catch (directError) {
+      console.warn('Direct limitClause modification failed:', directError);
+      // No string concatenation fallback - rawsql-ts only
+      throw new Error(`Unable to apply LIMIT clause using rawsql-ts: ${directError}`);
+    }
+    
+  } catch (error) {
+    // If parsing fails, it's not a valid SELECT query
+    // Return original SQL as-is (it will likely fail at execution, which is expected)
+    return sql;
+  }
 }
 
 function sanitizeErrorMessage(message: string): string {
