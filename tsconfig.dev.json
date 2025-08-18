@@ -1,0 +1,44 @@
+{
+  "ts-node": {
+    "esm": true,
+    "experimentalSpecifierResolution": "node"
+  },
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "node",
+    "lib": ["ES2020"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true,
+    "noImplicitAny": true,
+    "noImplicitReturns": true,
+    "noImplicitThis": true,
+    "exactOptionalPropertyTypes": true,
+
+    /* Path mapping */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@core/*": ["./src/core/*"],
+      "@adapters/*": ["./src/adapters/*"],
+      "@cli/*": ["./src/cli/*"],
+      "@server/*": ["./src/server/*"]
+    }
+  },
+  "include": [
+    "src/cli/**/*",
+    "src/server/**/*",
+    "src/core/**/*",
+    "src/adapters/**/*"
+  ],
+  "exclude": [
+    "node_modules", 
+    "dist", 
+    "src/ui/**/*",
+    "tests"
+  ]
+}
