@@ -1,6 +1,14 @@
 /**
  * SQL Parser Service using rawsql-ts
  * Handles SQL parsing, formatting, and validation with PostgreSQL support
+ * 
+ * TODO: CRITICAL - Proper rawsql-ts integration needed
+ * Current implementation is basic wrapper. Need to:
+ * 1. Implement proper CTE parsing and decomposition
+ * 2. Add table/column extraction using AST
+ * 3. Implement query complexity analysis
+ * 4. Add proper error handling and validation
+ * 5. Reference original PGlite patterns for guidance
  */
 
 import { SelectQueryParser, SqlFormatter, SelectQuery } from 'rawsql-ts';
@@ -37,8 +45,9 @@ export const defaultPostgreSqlFormattingOptions: SqlFormattingOptions = {
 
 // Pure function to create SQL parser service
 export const createSqlParserService = (
-  defaultOptions: SqlFormattingOptions = defaultPostgreSqlFormattingOptions
+  _defaultOptions: SqlFormattingOptions = defaultPostgreSqlFormattingOptions
 ) => {
+  // _defaultOptions is intentionally unused - may be used for future configuration
   
   // Parse SQL query using rawsql-ts
   const parseQuery = (sql: string): SqlParsingResult => {
@@ -72,8 +81,9 @@ export const createSqlParserService = (
   // Format SQL query with specified options
   const formatQuery = (
     sql: string, 
-    options: Partial<SqlFormattingOptions> = {}
+    _options: Partial<SqlFormattingOptions> = {}
   ): SqlFormattingResult => {
+    // _options is intentionally unused - may be used for future formatting configuration
     try {
       // Parse the query first
       const parseResult = parseQuery(sql);

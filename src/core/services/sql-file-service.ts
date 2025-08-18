@@ -194,11 +194,19 @@ function sanitizePath(path: string, config: SqlFileServiceConfig): string {
 
 function sanitizeFilename(filename: string): string {
   // Remove dangerous characters and normalize
-  return filename
-    .replace(/[<>:"|?*\x00-\x1f]/g, '_')
+  let result = filename
+    .replace(/[<>:"|?*]/g, '_')
     .replace(/^\.+/, '')
     .substring(0, 255)
     .trim();
+  
+  // Remove control characters (ASCII 0-31)
+  result = result.replace(/./g, (char) => {
+    const code = char.charCodeAt(0);
+    return (code >= 0 && code <= 31) ? '_' : char;
+  });
+  
+  return result;
 }
 
 function sanitizeWorkspaceId(workspaceId: string): string {
@@ -213,7 +221,15 @@ function sanitizeDirectory(directory: string): string {
   
   return directory
     .split('/')
-    .map(segment => segment.replace(/[<>:"|?*\x00-\x1f]/g, '_'))
+    .map(segment => {
+      let cleaned = segment.replace(/[<>:"|?*]/g, '_');
+      // Remove control characters (ASCII 0-31)
+      cleaned = cleaned.replace(/./g, (char) => {
+        const code = char.charCodeAt(0);
+        return (code >= 0 && code <= 31) ? '_' : char;
+      });
+      return cleaned;
+    })
     .filter(segment => segment && segment !== '.' && segment !== '..')
     .join('/');
 }

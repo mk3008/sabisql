@@ -1,6 +1,11 @@
 /**
  * SQL Parser API Routes
  * Express routes for SQL parsing and formatting operations
+ * 
+ * TODO: CRITICAL - Migrate all SQL processing to use rawsql-ts properly
+ * Currently using basic service wrapper, but should use rawsql-ts directly
+ * for proper SQL parsing, CTE handling, and query analysis.
+ * See original PGlite implementation for reference patterns.
  */
 
 import { Router, Request, Response } from 'express';
@@ -56,7 +61,7 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       const { sql } = req.body;
       const result = parserService.parseQuery(sql);
 
-      res.json({
+      return res.json({
         success: true,
         result: {
           isValid: result.isValid,
@@ -67,7 +72,7 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to parse SQL',
         message: (error as Error).message 
       });
@@ -88,7 +93,7 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       const { sql, options } = req.body;
       const result = parserService.formatQuery(sql, options);
 
-      res.json({
+      return res.json({
         success: true,
         result: {
           formattedSql: result.formattedSql,
@@ -98,7 +103,7 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to format SQL',
         message: (error as Error).message 
       });
@@ -119,7 +124,7 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       const { sql } = req.body;
       const result = parserService.validateSyntax(sql);
 
-      res.json({
+      return res.json({
         success: true,
         validation: {
           isValid: result.isValid,
@@ -129,7 +134,7 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to validate SQL',
         message: (error as Error).message 
       });
@@ -150,13 +155,13 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       const { sql } = req.body;
       const tables = parserService.extractTableNames(sql);
 
-      res.json({
+      return res.json({
         success: true,
         tables
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to extract table names',
         message: (error as Error).message 
       });
@@ -177,13 +182,13 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       const { sql } = req.body;
       const columns = parserService.extractColumnNames(sql);
 
-      res.json({
+      return res.json({
         success: true,
         columns
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to extract column names',
         message: (error as Error).message 
       });
@@ -204,13 +209,13 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       const { sql } = req.body;
       const hasCte = parserService.hasCteClause(sql);
 
-      res.json({
+      return res.json({
         success: true,
         hasCte
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to analyze CTE',
         message: (error as Error).message 
       });
@@ -231,7 +236,7 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       const { sql } = req.body;
       const result = parserService.convertCteToSimple(sql);
 
-      res.json({
+      return res.json({
         success: true,
         result: {
           formattedSql: result.formattedSql,
@@ -241,7 +246,7 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to convert CTE query',
         message: (error as Error).message 
       });
@@ -262,13 +267,13 @@ export const createSqlParserRouter = (config: SqlParserRouteConfig): Router => {
       const { sql } = req.body;
       const analysis = parserService.analyzeQueryComplexity(sql);
 
-      res.json({
+      return res.json({
         success: true,
         analysis
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to analyze query complexity',
         message: (error as Error).message 
       });

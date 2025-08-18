@@ -4,10 +4,9 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { SqlFileRepository } from '@core/services/sql-file-service';
-import { createSqlFileService, SqlFileServiceConfig } from '@core/services/sql-file-service';
+import { createSqlFileService } from '@core/services/sql-file-service';
 import { rateLimit } from 'express-rate-limit';
-import { body, param, query, validationResult } from 'express-validator';
+import { body, param, validationResult } from 'express-validator';
 
 export interface SqlFilesRouteConfig {
   readonly sqlFileService: ReturnType<typeof createSqlFileService>;
@@ -75,7 +74,7 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
         directory
       });
 
-      res.status(201).json({
+      return res.status(201).json({
         success: true,
         file: {
           id: file.id,
@@ -90,7 +89,7 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
 
     } catch (error) {
       const errorMessage = (error as Error).message;
-      res.status(400).json({ 
+      return res.status(400).json({ 
         error: 'Failed to create file',
         message: errorMessage 
       });
@@ -117,13 +116,13 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
         });
       }
 
-      res.json({
+      return res.json({
         success: true,
         file
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to load file',
         message: (error as Error).message 
       });
@@ -150,13 +149,13 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
         });
       }
 
-      res.json({
+      return res.json({
         success: true,
         metadata
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to load file metadata',
         message: (error as Error).message 
       });
@@ -179,7 +178,7 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
 
       const updatedFile = await sqlFileService.updateFile(id, content);
 
-      res.json({
+      return res.json({
         success: true,
         file: {
           id: updatedFile.id,
@@ -199,7 +198,7 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
         });
       }
 
-      res.status(400).json({ 
+      return res.status(400).json({ 
         error: 'Failed to update file',
         message: errorMessage 
       });
@@ -222,7 +221,7 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
 
       const renamedFile = await sqlFileService.renameFile(id, newName);
 
-      res.json({
+      return res.json({
         success: true,
         file: {
           id: renamedFile.id,
@@ -241,7 +240,7 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
         });
       }
 
-      res.status(400).json({ 
+      return res.status(400).json({ 
         error: 'Failed to rename file',
         message: errorMessage 
       });
@@ -268,13 +267,13 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
         });
       }
 
-      res.json({
+      return res.json({
         success: true,
         message: 'File deleted successfully'
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to delete file',
         message: (error as Error).message 
       });
@@ -295,7 +294,7 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
       const { workspaceId } = req.params;
       const files = await sqlFileService.listFiles(workspaceId);
 
-      res.json({
+      return res.json({
         success: true,
         files: files.map(file => ({
           id: file.id,
@@ -309,7 +308,7 @@ export const createSqlFilesRouter = (config: SqlFilesRouteConfig): Router => {
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to list files',
         message: (error as Error).message 
       });

@@ -3,7 +3,7 @@
  * Root component that orchestrates the SQL Editor interface
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { SqlEditor } from './SqlEditor';
 import { QueryResults } from './QueryResults';
@@ -147,10 +147,10 @@ const AppContent: React.FC = () => {
     }
   }, []);
 
-  // Handle SQL content changes
-  const handleSqlChange = useCallback((sql: string) => {
-    setAppState(prev => ({ ...prev, currentSql: sql }));
-  }, []);
+  // Handle SQL content changes (currently unused but may be needed later)
+  // const _handleSqlChange = useCallback((sql: string) => {
+  //   setAppState(prev => ({ ...prev, currentSql: sql }));
+  // }, []);
 
   // Clear error
   const handleClearError = useCallback(() => {

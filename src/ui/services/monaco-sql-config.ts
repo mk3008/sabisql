@@ -138,7 +138,7 @@ const SQL_TOKEN_PROVIDER: monaco.languages.IMonarchLanguage = {
     '%=', '<<=', '>>=', '>>>='
   ],
 
-  symbols: /[=><!~?:&|+\-*\/\^%]+/,
+  symbols: /[=><!~?:&|+\-*/^%]+/,
 
   tokenizer: {
     root: [
@@ -156,7 +156,7 @@ const SQL_TOKEN_PROVIDER: monaco.languages.IMonarchLanguage = {
     ],
 
     comment: [
-      [/[^\/*]+/, 'comment'],
+      [/[^/*]+/, 'comment'],
       [/\*\//, { token: 'comment.quote', bracket: '@close', next: '@pop' }],
       [/./, 'comment']
     ],
@@ -183,7 +183,7 @@ const SQL_TOKEN_PROVIDER: monaco.languages.IMonarchLanguage = {
     numbers: [
       [/0[xX][0-9a-fA-F]*/, 'number.hex'],
       [/[$][+-]*\d*(\.\d*)?/, 'number.float'],
-      [/((\d+(\.\d*)?)|(\.\d+))([eE][\-+]?\d+)?/, 'number.float']
+      [/((\d+(\.\d*)?)|(\.\d+))([eE][+-]?\d+)?/, 'number.float']
     ],
 
     identifiers: [

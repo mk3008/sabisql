@@ -68,7 +68,7 @@ export const renameSqlFile = (
 });
 
 export const toMetadata = (file: SqlFile): SqlFileMetadata => {
-  const { content, ...metadata } = file;
+  const { content: _content, ...metadata } = file;
   return metadata;
 };
 
@@ -132,13 +132,25 @@ function generateSqlFileId(): string {
 
 function isValidFileName(name: string): boolean {
   // Prevent directory traversal and invalid characters
-  const invalidChars = /[<>:"|?*\x00-\x1f]/;
+  // Control characters \u0000-\u001f are not allowed in filenames
+  const invalidChars = /[<>:"|?*]/;
+  const hasControlChars = (str: string) => {
+    // Check for control characters (ASCII 0-31)
+    for (let i = 0; i < str.length; i++) {
+      const code = str.charCodeAt(i);
+      if (code >= 0 && code <= 31) {
+        return true;
+      }
+    }
+    return false;
+  };
   const reservedNames = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
   
   return (
     name.length > 0 &&
     name.length <= 255 &&
     !invalidChars.test(name) &&
+    !hasControlChars(name) &&
     !reservedNames.test(name.split('.')[0]) &&
     !name.startsWith('.') &&
     !name.endsWith('.') &&

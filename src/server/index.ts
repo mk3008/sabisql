@@ -12,6 +12,9 @@ import { createSqlFilesRouter } from './routes/sql-files';
 import { createSqlParserRouter } from './routes/sql-parser';
 import { createQueryExecutionRouter } from './routes/query-execution';
 import { securityMiddleware } from './middleware/security';
+import { createSqlFileService } from '@core/services/sql-file-service';
+import { createPostgreSqlParserService } from '@core/services/sql-parser-service';
+import { createQueryExecutionService } from '@core/services/query-execution-service';
 
 export interface ServerConfig {
   readonly port: number;
@@ -112,9 +115,7 @@ export const createSqlEditorServer = (config: ServerConfig & {
   readonly repository: import('@core/services/sql-file-service').SqlFileRepository;
 }) => {
   const app = createApp(config);
-  const { createSqlFileService } = require('@core/services/sql-file-service');
-  const { createPostgreSqlParserService } = require('@core/services/sql-parser-service');
-  const { createQueryExecutionService } = require('@core/services/query-execution-service');
+  // Services are now imported at the top of the file
   
   // Create services
   const sqlFileService = createSqlFileService(config.repository);

@@ -7,7 +7,7 @@ import { Router, Request, Response } from 'express';
 import { createQueryExecutionService, QueryExecutionOptions } from '@core/services/query-execution-service';
 import { ConnectionConfig } from '@core/entities/connection';
 import { rateLimit } from 'express-rate-limit';
-import { body, query, validationResult } from 'express-validator';
+import { body, validationResult } from 'express-validator';
 
 export interface QueryExecutionRouteConfig {
   readonly queryExecutionService: ReturnType<typeof createQueryExecutionService>;
@@ -82,14 +82,16 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
         database: connection.database,
         user: connection.user,
         password: connection.password,
-        ssl: connection.ssl || false
+        ssl: connection.ssl || false,
+        createdAt: new Date(),
+        lastUsed: new Date()
       };
 
       // Execute query
       const result = await queryExecutionService.executeQuery(sql, connectionConfig, executionOptions);
 
       if (result.success) {
-        res.json({
+        return res.json({
           success: true,
           result: {
             rows: result.rows,
@@ -100,7 +102,7 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
           }
         });
       } else {
-        res.status(400).json({
+        return res.status(400).json({
           success: false,
           error: result.error,
           executionTime: result.executionTime
@@ -108,7 +110,7 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
       }
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Query execution failed',
         message: (error as Error).message 
       });
@@ -129,7 +131,7 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
       const { sql } = req.body;
       const validation = await queryExecutionService.validateQuery(sql);
 
-      res.json({
+      return res.json({
         success: true,
         validation: {
           isValid: validation.isValid,
@@ -138,7 +140,7 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Query validation failed',
         message: (error as Error).message 
       });
@@ -159,13 +161,13 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
       const { queryId } = req.body;
       const cancelled = await queryExecutionService.cancelQuery(queryId);
 
-      res.json({
+      return res.json({
         success: true,
         cancelled
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Query cancellation failed',
         message: (error as Error).message 
       });
@@ -196,7 +198,9 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
         database: connection.database,
         user: connection.user,
         password: connection.password,
-        ssl: connection.ssl || false
+        ssl: connection.ssl || false,
+        createdAt: new Date(),
+        lastUsed: new Date()
       };
 
       const result = await queryExecutionService.executeQuery(testSql, connectionConfig, {
@@ -206,7 +210,7 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
       });
 
       if (result.success && result.rows && result.rows.length > 0) {
-        res.json({
+        return res.json({
           success: true,
           connectionInfo: {
             postgresql_version: result.rows[0].postgresql_version,
@@ -215,14 +219,14 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
           }
         });
       } else {
-        res.status(400).json({
+        return res.status(400).json({
           success: false,
           error: result.error || 'Connection test failed'
         });
       }
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Connection test failed',
         message: (error as Error).message 
       });
@@ -235,7 +239,7 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
       // TODO: Implement query execution statistics
       // This could include active queries, execution history, performance metrics, etc.
       
-      res.json({
+      return res.json({
         success: true,
         stats: {
           activeQueries: 0, // Placeholder
@@ -245,7 +249,7 @@ export const createQueryExecutionRouter = (config: QueryExecutionRouteConfig): R
       });
 
     } catch (error) {
-      res.status(500).json({ 
+      return res.status(500).json({ 
         error: 'Failed to get query stats',
         message: (error as Error).message 
       });

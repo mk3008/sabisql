@@ -96,6 +96,8 @@ export const ThemeToggle: React.FC = () => {
       document.addEventListener('click', handleClickOutside);
       return () => document.removeEventListener('click', handleClickOutside);
     }
+    
+    return undefined;
   }, [isOpen]);
 
   return (

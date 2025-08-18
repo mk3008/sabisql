@@ -63,7 +63,9 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
       }
     `;
     document.head.appendChild(style);
-    return () => document.head.removeChild(style);
+    return () => {
+      document.head.removeChild(style);
+    };
   }, []);
 
   return (

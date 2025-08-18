@@ -50,7 +50,7 @@ export const updateLastUsed = (config: ConnectionConfig): ConnectionConfig => ({
 });
 
 export const toSummary = (config: ConnectionConfig): ConnectionSummary => {
-  const { password, ...summary } = config;
+  const { password: _password, ...summary } = config;
   return summary;
 };
 

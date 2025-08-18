@@ -23,7 +23,15 @@ export interface MonacoEditorProps {
   readonly autoFormat?: boolean;
 }
 
-export const MonacoEditor: React.FC<MonacoEditorProps> = ({
+export interface MonacoEditorHandle {
+  formatDocument: () => Promise<void>;
+  focusEditor: () => void;
+  getSelectedText: () => string;
+  insertText: (text: string, position?: monaco.IPosition) => void;
+  editor: monaco.editor.IStandaloneCodeEditor | null;
+}
+
+export const MonacoEditor = React.forwardRef<MonacoEditorHandle, MonacoEditorProps>(({
   value,
   onChange,
   onExecute,
@@ -37,7 +45,7 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   minimap = false,
   lineNumbers = 'on',
   autoFormat = true
-}) => {
+}, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [isEditorReady, setIsEditorReady] = useState(false);
@@ -122,6 +130,7 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
 
       } catch (error) {
         console.error('Failed to initialize Monaco Editor:', error);
+        return;
       }
     };
 
@@ -148,7 +157,7 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   useEffect(() => {
     if (editorRef.current && isEditorReady) {
       const monacoTheme = theme === 'dark' ? 'vs-dark' : theme === 'high-contrast' ? 'hc-black' : 'vs';
-      editor.setTheme(monacoTheme);
+      monaco.editor.setTheme(monacoTheme);
     }
   }, [theme, isEditorReady]);
 
@@ -169,9 +178,9 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   }, [readOnly, fontSize, tabSize, wordWrap, minimap, lineNumbers, autoFormat, isEditorReady]);
 
   // Editor commands API
-  const formatDocument = useCallback(() => {
+  const formatDocument = useCallback(async () => {
     if (editorRef.current && isEditorReady) {
-      editorRef.current.getAction('editor.action.formatDocument')?.run();
+      await editorRef.current.getAction('editor.action.formatDocument')?.run();
     }
   }, [isEditorReady]);
 
@@ -191,14 +200,14 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
     return '';
   }, [isEditorReady]);
 
-  const insertText = useCallback((text: string, position?: editor.IPosition) => {
+  const insertText = useCallback((text: string, position?: monaco.IPosition) => {
     if (editorRef.current && isEditorReady) {
       const editor = editorRef.current;
       const targetPosition = position || editor.getPosition();
       if (targetPosition) {
         editor.executeEdits('insertText', [
           {
-            range: new editor.Range(
+            range: new monaco.Range(
               targetPosition.lineNumber,
               targetPosition.column,
               targetPosition.lineNumber,
@@ -213,13 +222,13 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   }, [isEditorReady]);
 
   // Expose editor API through ref
-  React.useImperativeHandle(React.forwardRef(() => null), () => ({
+  React.useImperativeHandle(ref, () => ({
     formatDocument,
     focusEditor,
     getSelectedText,
     insertText,
     editor: editorRef.current
-  }));
+  }), [formatDocument, focusEditor, getSelectedText, insertText]);
 
   return (
     <div
@@ -232,4 +241,4 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
       }}
     />
   );
-};
+});

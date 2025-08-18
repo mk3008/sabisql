@@ -73,7 +73,9 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
         database: formData.database.trim(),
         user: formData.user.trim(),
         password: formData.password,
-        ssl: formData.ssl
+        ssl: formData.ssl,
+        createdAt: new Date(),
+        lastUsed: new Date()
       };
 
       await onConnect(config);

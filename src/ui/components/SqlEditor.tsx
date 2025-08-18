@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useCallback, useRef } from 'react';
-import { MonacoEditor } from './MonacoEditor';
+import { MonacoEditor, MonacoEditorHandle } from './MonacoEditor';
 
 export interface SqlEditorProps {
   readonly initialValue?: string;
@@ -44,7 +44,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   const [sqlContent, setSqlContent] = useState(initialValue);
   const [isFormatting, setIsFormatting] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const editorRef = useRef<any>(null);
+  const editorRef = useRef<MonacoEditorHandle>(null);
 
   const handleContentChange = useCallback((newValue: string) => {
     setSqlContent(newValue);

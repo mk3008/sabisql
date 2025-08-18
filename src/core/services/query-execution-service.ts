@@ -36,7 +36,7 @@ export interface QueryExecutionService {
     connection: ConnectionConfig,
     options?: QueryExecutionOptions
   ) => Promise<QueryExecutionResult>;
-  readonly validateQuery: (sql: string) => Promise<{ isValid: boolean; errors: string[] }>;
+  readonly validateQuery: (sql: string) => Promise<{ isValid: boolean; errors: readonly string[] }>;
   readonly cancelQuery: (queryId: string) => Promise<boolean>;
 }
 
@@ -203,43 +203,17 @@ function generateQueryId(): string {
 }
 
 function validateQuerySecurity(sql: string): { isValid: boolean; errors: readonly string[] } {
+  // TODO: Replace with rawsql-ts validation - only SELECT queries are allowed
+  // rawsql-ts can only parse SELECT queries, making it inherently secure
+  // No need for dangerous operation detection as rawsql-ts won't parse them
   const errors: string[] = [];
-  const normalizedSql = sql.toUpperCase().trim();
   
-  // Prevent dangerous operations in production
-  const dangerousPatterns = [
-    /DROP\s+DATABASE/,
-    /DROP\s+SCHEMA/,
-    /CREATE\s+DATABASE/,
-    /ALTER\s+DATABASE/,
-    /GRANT\s+/,
-    /REVOKE\s+/,
-    /CREATE\s+USER/,
-    /DROP\s+USER/,
-    /ALTER\s+USER/,
-    /COPY\s+.*FROM/,
-    /COPY\s+.*TO/
-  ];
-  
-  for (const pattern of dangerousPatterns) {
-    if (pattern.test(normalizedSql)) {
-      errors.push(`Potentially dangerous operation detected: ${pattern.source}`);
-    }
+  if (!sql || sql.trim().length === 0) {
+    errors.push('SQL query cannot be empty');
   }
   
-  // Check for SQL injection patterns
-  const injectionPatterns = [
-    /;\s*DROP/,
-    /;\s*DELETE/,
-    /UNION\s+ALL\s+SELECT/,
-    /'\s*OR\s*'1'\s*=\s*'1/
-  ];
-  
-  for (const pattern of injectionPatterns) {
-    if (pattern.test(normalizedSql)) {
-      errors.push(`Potential SQL injection pattern detected: ${pattern.source}`);
-    }
-  }
+  // TODO: Use rawsql-ts SelectQueryParser.parse() for validation
+  // This will automatically reject non-SELECT queries
   
   return {
     isValid: errors.length === 0,

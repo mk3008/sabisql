@@ -37,7 +37,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   const processedData = useMemo(() => {
     if (!results?.rows) return { data: [], totalPages: 0 };
 
-    let data = [...results.rows];
+    const data = [...results.rows];
 
     // Apply sorting
     if (sortColumn) {
@@ -315,8 +315,8 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
             {processedData.totalPages > 1 && (
               <div style={resultsStyles.pagination}>
                 <div style={{ fontSize: theme.typography.fontSize.sm, color: theme.colors.textSecondary }}>
-                  Showing {currentPage * pageSize + 1} to {Math.min((currentPage + 1) * pageSize, processedData.totalRows)} of {processedData.totalRows} rows
-                  {processedData.totalRows > maxRowsDisplay && ` (limited to ${maxRowsDisplay})`}
+                  Showing {currentPage * pageSize + 1} to {Math.min((currentPage + 1) * pageSize, processedData.totalRows || 0)} of {processedData.totalRows || 0} rows
+                  {(processedData.totalRows || 0) > maxRowsDisplay && ` (limited to ${maxRowsDisplay})`}
                 </div>
                 <div style={{ display: 'flex', gap: theme.spacing.sm }}>
                   <button
