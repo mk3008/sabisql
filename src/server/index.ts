@@ -8,6 +8,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { apiRoutes } from './routes/api';
+import { createSqlFilesRouter } from './routes/sql-files';
+import { createSqlParserRouter } from './routes/sql-parser';
+import { createQueryExecutionRouter } from './routes/query-execution';
 import { securityMiddleware } from './middleware/security';
 
 export interface ServerConfig {
@@ -104,6 +107,47 @@ export const startServer = async (config: ServerConfig): Promise<void> => {
 };
 
 // Default server configuration
+// Express server with SQL operations support
+export const createSqlEditorServer = (config: ServerConfig & {
+  readonly repository: import('@core/services/sql-file-service').SqlFileRepository;
+}) => {
+  const app = createApp(config);
+  const { createSqlFileService } = require('@core/services/sql-file-service');
+  const { createPostgreSqlParserService } = require('@core/services/sql-parser-service');
+  const { createQueryExecutionService } = require('@core/services/query-execution-service');
+  
+  // Create services
+  const sqlFileService = createSqlFileService(config.repository);
+  const sqlParserService = createPostgreSqlParserService();
+  const queryExecutionService = createQueryExecutionService();
+  
+  // Setup SQL API routes
+  app.use('/api/sql-files', createSqlFilesRouter({
+    sqlFileService,
+    maxFileSize: 10 * 1024 * 1024, // 10MB
+    allowedExtensions: ['.sql', '.psql']
+  }));
+  
+  app.use('/api/sql-parser', createSqlParserRouter({
+    parserService: sqlParserService,
+    defaultFormattingOptions: {
+      indent: '  ',
+      uppercase: true,
+      linesBetweenQueries: 2,
+      maxLineLength: 100,
+      preserveComments: true
+    }
+  }));
+  
+  app.use('/api/query', createQueryExecutionRouter({
+    queryExecutionService,
+    maxQueryDuration: 5 * 60 * 1000, // 5 minutes
+    maxResultRows: 50000
+  }));
+  
+  return app;
+};
+
 export const defaultServerConfig: ServerConfig = {
   port: 3000,
   host: 'localhost',
