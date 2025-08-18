@@ -40,17 +40,22 @@ Every fallback requires:
 - Must log with appropriate severity
 - Track as technical debt for removal
 
-## SQL Error Types (MANDATORY)
+## SQL Processing Error Types (MANDATORY)
+
+### SQL Parsing Errors
+**Why**: Specific error types enable proper error handling and user feedback in SQL processing flows
+**How**: Use dedicated error classes for different SQL processing failure modes
 ```typescript
-// Specific error types for SQL operations
-export class SqlParseError extends Error {
+export class SqlParsingError extends Error {
   constructor(
     message: string,
     public readonly sql: string,
-    public readonly position?: number
+    public readonly position?: number,
+    cause?: Error
   ) {
     super(message);
-    this.name = 'SqlParseError';
+    this.name = 'SqlParsingError';
+    this.cause = cause;
   }
 }
 
@@ -64,15 +69,49 @@ export class CteCircularDependencyError extends Error {
   }
 }
 
-// Usage in parsers
+// Usage in SQL parsers
 try {
   const query = SelectQueryParser.parse(sql);
-  return query;
+  return { success: true, query };
 } catch (error) {
-  throw new SqlParseError(
-    `Failed to parse SQL: ${error.message}`,
+  throw new SqlParsingError(
+    `SQL parsing failed: ${error.message}`,
     sql,
-    error.position
+    error.position,
+    error
   );
+}
+```
+
+### File Operation Errors
+**Why**: File operations in SQL processing (workspace files, config) need specific error handling
+**How**: Use FileOperationError for all file system operations in SQL context
+```typescript
+export class FileOperationError extends Error {
+  constructor(
+    message: string,
+    public readonly operation: 'read' | 'write' | 'access' | 'mkdir',
+    public readonly path: string,
+    cause?: Error
+  ) {
+    super(message);
+    this.name = 'FileOperationError';
+    this.cause = cause;
+  }
+}
+
+// Usage in file operations
+export function loadSqlFile(filePath: string): SqlFileResult {
+  try {
+    const content = fs.readFileSync(filePath, 'utf8');
+    return { success: true, content };
+  } catch (error) {
+    throw new FileOperationError(
+      `Failed to read SQL file: ${error.message}`,
+      'read',
+      filePath,
+      error
+    );
+  }
 }
 ```

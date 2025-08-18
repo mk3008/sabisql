@@ -1,95 +1,105 @@
 # SQL Processing Rules
 
-Core rules for SQL parsing, processing, and PostgreSQL execution.
+Critical rules for SQL parsing, validation, and execution quality.
 
 ## rawsql-ts Usage (MANDATORY)
-ALL SQL parsing must use rawsql-ts - no exceptions.
 
+### AST-Based Parsing Only
+**Why**: String manipulation and regex parsing leads to parsing errors, injection vulnerabilities, and incorrect analysis. AST-based parsing provides reliable structure analysis.
+**How**: Use SelectQueryParser exclusively with proper error handling
 ```typescript
-import {SelectQueryParser,SqlFormatter,FormatterOptions} from 'rawsql-ts';
+import { SelectQueryParser, SqlFormatter } from 'rawsql-ts';
 
-// SQL parsing
-export function analyzeSql(sql: string) {
-  const query = SelectQueryParser.parse(sql);
-  return {tables: query.tableList, columns: query.columnList, conditions: query.whereClause};
-}
-
-// SQL formatting - use Workspace settings
-export function formatSql(query: SelectQuery, workspace: Workspace): string {
-  const options: FormatterOptions = {
-    indent: ' '.repeat(workspace.formatterStyle.indentSize),
-    uppercase: workspace.formatterStyle.uppercase,
-    linesBetweenQueries: workspace.formatterStyle.linesBetweenQueries
-  };
-  return new SqlFormatter(options).format(query).formattedSql;
-}
-
-// Forbidden: Regex parsing/string manipulation
-function parseSqlBad(sql: string) {
-  const tableMatch = sql.match(/FROM\s+(\w+)/i); // NEVER DO THIS
-}
-```
-
-## CTE Handling (MANDATORY)
-```typescript
-// Always convert WITH clauses to SimpleSelectQuery
-export function processCteQuery(sql: string): SelectQuery {
-  const query = SelectQueryParser.parse(sql);
-  return query.type === 'WITH' ? query.toSimpleQuery() : query;
-}
-```
-
-## PostgreSQL Execution (CRITICAL)
-Use node-postgres (pg) library for actual database operations. Validate SQL syntax using rawsql-ts before execution.
-
-```typescript
-import { Pool } from 'pg';
-
-// SQL syntax validation before execution
-export async function validateAndExecute(sql: string, pool: Pool): Promise<QueryResult> {
-  // 1. Parse and validate syntax using rawsql-ts
+// CORRECT: AST-based parsing
+export function parseSQL(sql: string): ParsedQuery {
   try {
-    SelectQueryParser.parse(sql);
+    const query = SelectQueryParser.parse(sql);
+    return { success: true, query, error: null };
   } catch (error) {
-    throw new ValidationError('Invalid SQL syntax', error);
+    return { success: false, query: null, error: error.message };
   }
+}
+```
+
+### Extract Metadata from AST
+**Why**: Prevents incorrect table/column detection that causes IntelliSense and validation failures
+**How**: Use query.tableList and query.columnList properties
+```typescript
+// CORRECT: Extract from parsed AST
+export function extractMetadata(sql: string): SqlMetadata {
+  const query = SelectQueryParser.parse(sql);
+  const simpleQuery = query.type === 'WITH' ? query.toSimpleQuery() : query;
   
-  // 2. Execute on PostgreSQL
+  return {
+    tables: simpleQuery.tableList?.map(t => t.name) || [],
+    columns: simpleQuery.columnList?.map(c => c.name) || []
+  };
+}
+```
+
+## File Operation Safety (CRITICAL)
+
+### All File Operations Must Have Error Handling
+**Why**: SQL processing often involves reading/writing workspace files. Unsafe file operations cause application crashes and data loss.
+**How**: Follow comprehensive file safety patterns - see `rules/file-operation-safety.md`
+```typescript
+// CORRECT: Safe SQL file operations  
+export function loadSqlFile(filePath: string): SqlContent | null {
   try {
-    const result = await pool.query(sql);
-    return result;
+    const content = fs.readFileSync(filePath, 'utf8');
+    return { sql: content, path: filePath };
   } catch (error) {
-    throw new ExecutionError('Query execution failed', error);
+    console.warn(`SQL file not readable: ${filePath}`);
+    return null;
+  }
+}
+```
+
+## CTE Processing (MANDATORY)
+
+### Use toSimpleQuery for CTE Conversion
+**Why**: Ensures consistent processing of WITH clauses and prevents CTE parsing errors
+**How**: Always convert WITH queries to SimpleSelectQuery before analysis
+```typescript
+export function processCTE(sql: string): ProcessedQuery {
+  const query = SelectQueryParser.parse(sql);
+  const simpleQuery = query.type === 'WITH' ? query.toSimpleQuery() : query;
+  return analyzeQuery(simpleQuery);
+}
+```
+
+## Error Handling Standards (CRITICAL)
+
+### SQL Processing Error Types
+**Why**: Enables proper error categorization and user-friendly error reporting
+**How**: Use specific error types for different failure modes
+```typescript
+export class SqlParsingError extends Error {
+  constructor(message: string, public readonly sql: string, cause?: Error) {
+    super(message);
+    this.name = 'SqlParsingError';
+    this.cause = cause;
   }
 }
 
-// Connection pool management
-export function createConnectionPool(config: ConnectionConfig): Pool {
-  return new Pool({
-    host: config.host,
-    port: config.port,
-    database: config.database,
-    user: config.username,
-    password: config.password,
-    ssl: config.ssl,
-    max: 10, // Maximum connections
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 2000,
-  });
+export class FileOperationError extends Error {
+  constructor(message: string, public readonly operation: string, public readonly path: string) {
+    super(message);
+    this.name = 'FileOperationError';
+  }
 }
 ```
 
-## Security Constraints (CRITICAL)
-Never store passwords in plain text. Use secure credential management.
+## Quality Gates for SQL Processing
 
-```typescript
-// ✅ Secure: Runtime password input
-const password = await promptPassword('Database password: ');
+### Pre-commit Validation
+**Why**: Prevents commit of incomplete SQL processing implementations
+**How**: All SQL processing files must pass these checks
+- No TODO comments in production SQL parsing code
+- All file operations wrapped in try-catch
+- All rawsql-ts usage follows AST-based patterns
+- No string/regex-based SQL parsing
 
-// ✅ Secure: OS keyring integration
-const password = await keytar.getPassword('zosql-editor', username);
-
-// ❌ FORBIDDEN: Plain text storage
-const config = { password: 'secret123' }; // NEVER DO THIS
-await fs.writeFile('config.json', JSON.stringify(config)); // FORBIDDEN
-```
+### Implementation Completeness
+**Why**: Prevents deployment of placeholder implementations that cause runtime failures
+**How**: SQL services must implement all declared methods with proper error handling

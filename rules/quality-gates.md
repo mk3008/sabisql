@@ -29,11 +29,35 @@ npm run build             # Build succeeds
 - Build: <500KB main bundle, <2MB total, no warnings  
 - Security: No secrets, eval(), regular `npm audit`
 
+## SQL Processing Quality Gates (CRITICAL)
+
+### SQL Code Quality Checks
+**Why**: Prevents SQL processing regressions and file operation failures
+**How**: All SQL processing changes must pass these additional checks
+- [ ] **File Safety**: All fs.readFileSync/writeFileSync wrapped in try-catch
+- [ ] **AST Parsing**: No regex/string manipulation for SQL parsing (only rawsql-ts AST)
+- [ ] **Error Handling**: Specific error types (SqlParsingError, FileOperationError)
+- [ ] **Implementation Complete**: No TODO comments in production SQL parsing code
+- [ ] **CTE Processing**: Uses query.toSimpleQuery() for WITH clause handling
+
+### SQL Processing Test Coverage
+**Why**: SQL parsing is critical infrastructure requiring comprehensive testing
+**How**: Additional coverage requirements for SQL processing files
+- SQL parsing services: 95%+ coverage
+- Error handling paths: 100% coverage
+- File operation error cases: 100% coverage
+
 ## Pre-commit Checklist
 ```bash
+# Standard checks
 tsc --noEmit && npm run lint && npm run test:run && npm run build
+
+# SQL processing specific checks
+grep -r "TODO.*CRITICAL" src/core/services/sql-parser-service.ts && exit 1 # No critical TODOs
+grep -r "fs\..*Sync.*(" src/ | grep -v "try\|catch" && exit 1 # File ops must have error handling
 ```
 
 ## Code Review Requirements
 - [ ] TypeScript/ESLint/tests pass, file size limits, naming conventions
 - [ ] Business logic tested, no security vulnerabilities, performance assessed
+- [ ] **SQL Processing**: SQL quality gates pass, file operations safe, AST-based parsing only

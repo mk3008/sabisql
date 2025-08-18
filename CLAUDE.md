@@ -29,9 +29,9 @@ This file serves as an agent directory for Claude Code when working with this re
 **What it does**: Guides developers through development workflows including Git operations, code patterns, and project-specific conventions.
 
 ### 🔄 sql-processing-agent
-**Purpose**: SQL parsing and PostgreSQL execution specialist  
-**Use for**: SQL parsing, CTE handling, rawsql-ts integration, PostgreSQL query execution  
-**What it does**: Expert in SQL parsing using rawsql-ts, CTE decomposition/composition, and PostgreSQL query validation/execution.
+**Purpose**: SQL parsing and workspace management specialist  
+**Use for**: SQL parsing, CTE handling, rawsql-ts integration, PostgreSQL validation  
+**What it does**: Expert in SQL parsing using rawsql-ts, CTE decomposition/composition, and workspace SQL management with PostgreSQL.
 
 ### 🎨 ui-development-agent
 **Purpose**: React and UI development specialist  
