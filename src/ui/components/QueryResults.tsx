@@ -1,0 +1,368 @@
+/**
+ * Query Results Component
+ * Displays SQL query results in tabular format with export functionality
+ */
+
+import React, { useState, useMemo } from 'react';
+import { useTheme } from '../contexts/ThemeContext';
+
+export interface QueryResultsProps {
+  readonly results: {
+    readonly rows: readonly Record<string, any>[];
+    readonly rowCount: number;
+    readonly columns: readonly {
+      readonly name: string;
+      readonly dataType: string;
+    }[];
+    readonly executionTime: number;
+    readonly command?: string;
+  } | null;
+  readonly isLoading?: boolean;
+  readonly maxRowsDisplay?: number;
+}
+
+export const QueryResults: React.FC<QueryResultsProps> = ({
+  results,
+  isLoading = false,
+  maxRowsDisplay = 1000
+}) => {
+  const { theme } = useTheme();
+  const [currentPage, setCurrentPage] = useState(0);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  
+  const pageSize = 50;
+
+  // Sort and paginate data
+  const processedData = useMemo(() => {
+    if (!results?.rows) return { data: [], totalPages: 0 };
+
+    let data = [...results.rows];
+
+    // Apply sorting
+    if (sortColumn) {
+      data.sort((a, b) => {
+        const aVal = a[sortColumn];
+        const bVal = b[sortColumn];
+        
+        if (aVal === null && bVal === null) return 0;
+        if (aVal === null) return sortDirection === 'asc' ? -1 : 1;
+        if (bVal === null) return sortDirection === 'asc' ? 1 : -1;
+        
+        const comparison = aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+        return sortDirection === 'asc' ? comparison : -comparison;
+      });
+    }
+
+    // Apply pagination
+    const totalPages = Math.ceil(Math.min(data.length, maxRowsDisplay) / pageSize);
+    const startIndex = currentPage * pageSize;
+    const endIndex = Math.min(startIndex + pageSize, maxRowsDisplay);
+    const pageData = data.slice(startIndex, endIndex);
+
+    return { data: pageData, totalPages, totalRows: data.length };
+  }, [results?.rows, sortColumn, sortDirection, currentPage, maxRowsDisplay]);
+
+  const handleSort = (columnName: string) => {
+    if (sortColumn === columnName) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortColumn(columnName);
+      setSortDirection('asc');
+    }
+    setCurrentPage(0);
+  };
+
+  const handleExportCSV = () => {
+    if (!results?.rows || results.rows.length === 0) return;
+
+    const columns = results.columns?.map(col => col.name) || Object.keys(results.rows[0]);
+    const csvContent = [
+      columns.join(','),
+      ...results.rows.map(row =>
+        columns.map(col => {
+          const value = row[col];
+          if (value === null) return '';
+          if (typeof value === 'string' && (value.includes(',') || value.includes('"') || value.includes('\n'))) {
+            return `"${value.replace(/"/g, '""')}"`;
+          }
+          return String(value);
+        }).join(',')
+      )
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `query_results_${new Date().toISOString().slice(0, 19)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportJSON = () => {
+    if (!results?.rows || results.rows.length === 0) return;
+
+    const jsonContent = JSON.stringify(results.rows, null, 2);
+    const blob = new Blob([jsonContent], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `query_results_${new Date().toISOString().slice(0, 19)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const resultsStyles = {
+    container: {
+      display: 'flex',
+      flexDirection: 'column' as const,
+      height: '100%',
+      backgroundColor: theme.colors.background
+    },
+    header: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing.md,
+      borderBottom: `1px solid ${theme.colors.border}`,
+      backgroundColor: theme.colors.surface
+    },
+    title: {
+      fontSize: theme.typography.fontSize.lg,
+      fontWeight: theme.typography.fontWeight.semibold,
+      color: theme.colors.text,
+      margin: 0
+    },
+    actions: {
+      display: 'flex',
+      gap: theme.spacing.sm
+    },
+    button: {
+      padding: `${theme.spacing.sm} ${theme.spacing.md}`,
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.text,
+      border: `1px solid ${theme.colors.border}`,
+      borderRadius: theme.borderRadius.md,
+      cursor: 'pointer',
+      fontSize: theme.typography.fontSize.sm,
+      transition: 'all 0.2s ease'
+    },
+    content: {
+      flex: 1,
+      overflow: 'hidden',
+      position: 'relative' as const
+    },
+    tableContainer: {
+      height: '100%',
+      overflow: 'auto',
+      border: `1px solid ${theme.colors.border}`
+    },
+    table: {
+      width: '100%',
+      borderCollapse: 'collapse' as const,
+      fontSize: theme.typography.fontSize.sm,
+      fontFamily: theme.typography.fontFamily
+    },
+    headerCell: {
+      padding: theme.spacing.sm,
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.text,
+      fontWeight: theme.typography.fontWeight.semibold,
+      border: `1px solid ${theme.colors.border}`,
+      position: 'sticky' as const,
+      top: 0,
+      cursor: 'pointer',
+      userSelect: 'none' as const,
+      whiteSpace: 'nowrap' as const
+    },
+    cell: {
+      padding: theme.spacing.sm,
+      border: `1px solid ${theme.colors.border}`,
+      color: theme.colors.text,
+      maxWidth: '200px',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap' as const
+    },
+    pagination: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing.md,
+      borderTop: `1px solid ${theme.colors.border}`,
+      backgroundColor: theme.colors.surface
+    },
+    loadingOverlay: {
+      position: 'absolute' as const,
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(255, 255, 255, 0.8)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontSize: theme.typography.fontSize.lg,
+      fontWeight: theme.typography.fontWeight.medium
+    },
+    emptyState: {
+      display: 'flex',
+      flexDirection: 'column' as const,
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: '100%',
+      color: theme.colors.textSecondary,
+      fontSize: theme.typography.fontSize.lg
+    }
+  };
+
+  const formatCellValue = (value: any): string => {
+    if (value === null) return '(null)';
+    if (value === undefined) return '(undefined)';
+    if (typeof value === 'object') return JSON.stringify(value);
+    return String(value);
+  };
+
+  const getSortIcon = (columnName: string): string => {
+    if (sortColumn !== columnName) return '⇅';
+    return sortDirection === 'asc' ? '↑' : '↓';
+  };
+
+  return (
+    <div style={resultsStyles.container}>
+      <div style={resultsStyles.header}>
+        <h2 style={resultsStyles.title}>Query Results</h2>
+        {results && results.rows.length > 0 && (
+          <div style={resultsStyles.actions}>
+            <button onClick={handleExportCSV} style={resultsStyles.button}>
+              Export CSV
+            </button>
+            <button onClick={handleExportJSON} style={resultsStyles.button}>
+              Export JSON
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div style={resultsStyles.content}>
+        {isLoading && (
+          <div style={resultsStyles.loadingOverlay}>
+            ⏳ Executing query...
+          </div>
+        )}
+
+        {!isLoading && !results && (
+          <div style={resultsStyles.emptyState}>
+            <div style={{ fontSize: '3rem', marginBottom: theme.spacing.md }}>📊</div>
+            <div>Execute a query to see results</div>
+          </div>
+        )}
+
+        {!isLoading && results && results.rows.length === 0 && (
+          <div style={resultsStyles.emptyState}>
+            <div style={{ fontSize: '3rem', marginBottom: theme.spacing.md }}>📋</div>
+            <div>No results found</div>
+            <div style={{ fontSize: theme.typography.fontSize.sm, marginTop: theme.spacing.sm }}>
+              Query executed in {results.executionTime}ms
+            </div>
+          </div>
+        )}
+
+        {!isLoading && results && results.rows.length > 0 && (
+          <>
+            <div style={resultsStyles.tableContainer}>
+              <table style={resultsStyles.table}>
+                <thead>
+                  <tr>
+                    {(results.columns || Object.keys(results.rows[0])).map((column) => {
+                      const columnName = typeof column === 'string' ? column : column.name;
+                      return (
+                        <th
+                          key={columnName}
+                          style={resultsStyles.headerCell}
+                          onClick={() => handleSort(columnName)}
+                          title={`Click to sort by ${columnName}`}
+                        >
+                          {columnName} {getSortIcon(columnName)}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {processedData.data.map((row, index) => (
+                    <tr key={index}>
+                      {(results.columns || Object.keys(results.rows[0])).map((column) => {
+                        const columnName = typeof column === 'string' ? column : column.name;
+                        const value = row[columnName];
+                        return (
+                          <td
+                            key={columnName}
+                            style={resultsStyles.cell}
+                            title={formatCellValue(value)}
+                          >
+                            {formatCellValue(value)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {processedData.totalPages > 1 && (
+              <div style={resultsStyles.pagination}>
+                <div style={{ fontSize: theme.typography.fontSize.sm, color: theme.colors.textSecondary }}>
+                  Showing {currentPage * pageSize + 1} to {Math.min((currentPage + 1) * pageSize, processedData.totalRows)} of {processedData.totalRows} rows
+                  {processedData.totalRows > maxRowsDisplay && ` (limited to ${maxRowsDisplay})`}
+                </div>
+                <div style={{ display: 'flex', gap: theme.spacing.sm }}>
+                  <button
+                    onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+                    disabled={currentPage === 0}
+                    style={{
+                      ...resultsStyles.button,
+                      opacity: currentPage === 0 ? 0.5 : 1,
+                      cursor: currentPage === 0 ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <span style={{ display: 'flex', alignItems: 'center', fontSize: theme.typography.fontSize.sm }}>
+                    Page {currentPage + 1} of {processedData.totalPages}
+                  </span>
+                  <button
+                    onClick={() => setCurrentPage(prev => Math.min(processedData.totalPages - 1, prev + 1))}
+                    disabled={currentPage >= processedData.totalPages - 1}
+                    style={{
+                      ...resultsStyles.button,
+                      opacity: currentPage >= processedData.totalPages - 1 ? 0.5 : 1,
+                      cursor: currentPage >= processedData.totalPages - 1 ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {!isLoading && results && (
+          <div style={{
+            padding: theme.spacing.sm,
+            backgroundColor: theme.colors.surface,
+            fontSize: theme.typography.fontSize.sm,
+            color: theme.colors.textSecondary,
+            borderTop: `1px solid ${theme.colors.border}`
+          }}>
+            {results.command && `${results.command} - `}
+            {results.rowCount} rows in {results.executionTime}ms
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

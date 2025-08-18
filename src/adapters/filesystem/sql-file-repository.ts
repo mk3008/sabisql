@@ -16,7 +16,7 @@ export interface FilesystemSqlFileRepositoryConfig {
 
 const defaultConfig: FilesystemSqlFileRepositoryConfig = {
   workspaceRoot: './workspace',
-  metadataFileName: '.zosql-metadata.json',
+  metadataFileName: '.sabisql-metadata.json',
   encoding: 'utf-8'
 };
 

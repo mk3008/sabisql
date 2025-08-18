@@ -1,10 +1,10 @@
 {
-  "name": "zosql-editor",
+  "name": "sabisql",
   "version": "1.0.0-beta.1",
   "description": "PostgreSQL-based SQL editor with advanced query management",
   "main": "dist/cli/index.js",
   "bin": {
-    "zosql": "dist/cli/index.js"
+    "sabisql": "dist/cli/index.js"
   },
   "scripts": {
     "build": "tsc",
@@ -25,7 +25,7 @@
     "cli",
     "database"
   ],
-  "author": "ZoSQL Team",
+  "author": "SabiSQL Team",
   "license": "MIT",
   "dependencies": {
     "@types/react": "^19.1.10",

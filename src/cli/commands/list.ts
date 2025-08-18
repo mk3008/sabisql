@@ -12,7 +12,7 @@ export const listConnectionsCommand = new Command('list')
       const connections = await listConnections();
       
       if (connections.length === 0) {
-        console.log('No saved connections found. Use "zosql connect" to add a connection.');
+        console.log('No saved connections found. Use "sabisql connect" to add a connection.');
         return;
       }
       

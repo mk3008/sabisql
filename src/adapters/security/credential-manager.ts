@@ -6,7 +6,7 @@
 import * as keytar from 'keytar';
 import { ConnectionConfig, ConnectionSummary, toSummary } from '@core/entities/connection';
 
-const SERVICE_NAME = 'zosql-editor';
+const SERVICE_NAME = 'sabisql';
 const CONNECTIONS_KEY = 'saved-connections';
 
 // Types for secure storage

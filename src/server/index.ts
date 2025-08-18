@@ -1,5 +1,5 @@
 /**
- * Express server for ZoSQL web interface
+ * Express server for SabiSQL web interface
  * Provides HTTP API for PostgreSQL query execution and management
  */
 
@@ -96,7 +96,7 @@ export const startServer = async (config: ServerConfig): Promise<void> => {
   
   return new Promise((resolve, reject) => {
     const server = app.listen(config.port, config.host, () => {
-      console.log(`ZoSQL server running at http://${config.host}:${config.port}`);
+      console.log(`SabiSQL server running at http://${config.host}:${config.port}`);
       resolve();
     });
     

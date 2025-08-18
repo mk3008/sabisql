@@ -9,7 +9,7 @@ import { listConnectionsCommand } from './commands/list';
 const program = new Command();
 
 program
-  .name('zosql')
+  .name('sabisql')
   .description('PostgreSQL-based SQL editor with advanced query management')
   .version('1.0.0-beta.1');
 
@@ -22,7 +22,7 @@ program.addCommand(listConnectionsCommand);
 // Handle unknown commands
 program.on('command:*', (operands: string[]) => {
   console.error(`Unknown command: ${operands[0]}`);
-  console.log('Use "zosql --help" for available commands');
+  console.log('Use "sabisql --help" for available commands');
   process.exit(1);
 });
 

@@ -7,19 +7,19 @@ import { createSqlEditorServer } from '@server/index';
 import { createFilesystemSqlFileRepository } from '@adapters/filesystem/sql-file-repository';
 
 export const serverCommand = new Command('server')
-  .description('Start ZoSQL web server with integrated SQL editor')
+  .description('Start SabiSQL web server with integrated SQL editor')
   .option('-p, --port <port>', 'Server port', '3000')
   .option('--host <host>', 'Server host', 'localhost')
   .option('--workspace <path>', 'Workspace directory for SQL files', './workspace')
   .action(async (options) => {
     try {
-      console.log('🚀 Starting ZoSQL Server...');
-      console.log('===========================');
+      console.log('🚀 Starting SabiSQL Server...');
+      console.log('============================');
 
       // Create filesystem repository for SQL file management
       const repository = createFilesystemSqlFileRepository({
         workspaceRoot: options.workspace,
-        metadataFileName: '.zosql-metadata.json',
+        metadataFileName: '.sabisql-metadata.json',
         encoding: 'utf-8'
       });
 
@@ -35,7 +35,7 @@ export const serverCommand = new Command('server')
       // Start server
       await new Promise<void>((resolve, reject) => {
         const serverInstance = server.listen(parseInt(options.port), options.host, () => {
-          console.log(`✅ ZoSQL Server running at http://${options.host}:${options.port}`);
+          console.log(`✅ SabiSQL Server running at http://${options.host}:${options.port}`);
           console.log(`📁 Workspace directory: ${options.workspace}`);
           console.log('');
           console.log('🎯 Available endpoints:');
@@ -55,7 +55,7 @@ export const serverCommand = new Command('server')
 
         // Graceful shutdown
         process.on('SIGINT', () => {
-          console.log('\n🛑 Shutting down ZoSQL Server...');
+          console.log('\n🛑 Shutting down SabiSQL Server...');
           serverInstance.close(() => {
             console.log('✅ Server stopped gracefully');
             process.exit(0);
