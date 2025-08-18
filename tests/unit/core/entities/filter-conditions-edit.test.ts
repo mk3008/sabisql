@@ -1,5 +1,5 @@
 /**
- * FilterConditionsEntity編集テスト
+ * FilterConditionsEntity editing tests
  */
 
 import { describe, it, expect } from 'vitest';
@@ -11,7 +11,7 @@ describe('FilterConditionsEntity Editing', () => {
     // Arrange
     const filterConditions = new FilterConditionsEntity('{"user_id": {}, "name": {}}');
     
-    // Act - ユーザーが手動で編集
+    // Act - User manually edits
     const userEditedJson = '{"user_id": {"=": 123}, "name": {"like": "test%"}}';
     filterConditions.displayString = userEditedJson;
     
@@ -43,7 +43,7 @@ describe('FilterConditionsEntity Editing', () => {
     // Act
     const template = FilterConditionsEntity.generateTemplate(models);
     
-    // Assert - テンプレートが生成される（IDは空、nameには初期値）
+    // Assert - Template is generated (ID is empty, name has initial value)
     expect(template).toBe(JSON.stringify({
       user_id: {},
       name: { ilike: "%a%" }
@@ -61,7 +61,7 @@ describe('FilterConditionsEntity Editing', () => {
     // Arrange
     const filterConditions = new FilterConditionsEntity('{"user_id": {}, "name": {}}');
     
-    // Act - ユーザーがuser_idだけ編集
+    // Act - User edits only user_id
     const partialEdit = '{"user_id": {"=": 456}, "name": {}}';
     filterConditions.displayString = partialEdit;
     
@@ -77,11 +77,11 @@ describe('FilterConditionsEntity Editing', () => {
     // Arrange
     const filterConditions = new FilterConditionsEntity('{"user_id": {}, "name": {}}');
     
-    // Act - ユーザーが編集中（不完全なJSON）
+    // Act - User is editing (incomplete JSON)
     const incompleteJson = '{"user_id": {"=": 12';
     filterConditions.displayString = incompleteJson;
     
-    // Assert - 文字列は保存される
+    // Assert - String is preserved
     expect(filterConditions.displayString).toBe(incompleteJson);
     
     // But parsing returns empty object due to invalid JSON

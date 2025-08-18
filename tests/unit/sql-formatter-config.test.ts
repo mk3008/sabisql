@@ -16,24 +16,24 @@ describe('SQL Formatter Configuration', () => {
     const result = decomposeSQL(sql, 'output');
     const cteContent = result.files[0].content;
     
-    // デフォルトフォーマットスタイルの確認
-    expect(cteContent).toContain('select');  // キーワードは小文字
-    expect(cteContent).toContain('user_id'); // 識別子にクォートなし
-    expect(cteContent).toContain('count(*)'); // 関数は小文字
-    expect(cteContent).toContain('from'); // from は小文字
-    expect(cteContent).toContain('where'); // where は小文字
-    expect(cteContent).toContain('and'); // and は小文字
-    expect(cteContent).toContain('group by'); // group by は小文字
+    // Verify default format style
+    expect(cteContent).toContain('select');  // Keywords are lowercase
+    expect(cteContent).toContain('user_id'); // Identifiers without quotes
+    expect(cteContent).toContain('count(*)'); // Functions are lowercase
+    expect(cteContent).toContain('from'); // from is lowercase
+    expect(cteContent).toContain('where'); // where is lowercase
+    expect(cteContent).toContain('and'); // and is lowercase
+    expect(cteContent).toContain('group by'); // group by is lowercase
     
-    // フォーマット構造の確認
-    expect(cteContent).toContain('\n    '); // 4スペースインデント
-    expect(cteContent).toMatch(/select\n {4}/); // SELECTの後に改行とインデント
-    expect(cteContent).toMatch(/\n {4}, /); // カンマが行頭（commaBreak: before）
-    expect(cteContent).toMatch(/\nfrom\n {4}/); // FROMの前後に改行
-    expect(cteContent).toMatch(/\nwhere\n {4}/); // WHEREの前後に改行
-    expect(cteContent).toMatch(/\n {4}and /); // ANDが行頭（andBreak: before）
+    // Verify format structure
+    expect(cteContent).toContain('\n    '); // 4-space indentation
+    expect(cteContent).toMatch(/select\n {4}/); // Newline and indent after SELECT
+    expect(cteContent).toMatch(/\n {4}, /); // Comma at line start (commaBreak: before)
+    expect(cteContent).toMatch(/\nfrom\n {4}/); // Newlines before and after FROM
+    expect(cteContent).toMatch(/\nwhere\n {4}/); // Newlines before and after WHERE
+    expect(cteContent).toMatch(/\n {4}and /); // AND at line start (andBreak: before)
     
-    // クォートが除去されていることを確認
+    // Verify that quotes are removed
     expect(cteContent).not.toContain('"user_id"');
     expect(cteContent).not.toContain('"orders"');
   });

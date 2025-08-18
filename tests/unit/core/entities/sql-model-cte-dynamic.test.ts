@@ -16,18 +16,18 @@ describe('SqlModelEntity - CTE Dynamic SQL', () => {
       const result = await cteModel.getDynamicSql(undefined, undefined, true, true);
       console.log('CTE getDynamicSql result:', result.formattedSql);
       
-      // CTE単体では、getDynamicSqlはCTE定義をそのまま返すはず
+      // For standalone CTE, getDynamicSql should return the CTE definition as-is
       expect(result.formattedSql).toContain('SELECT');
       expect(result.formattedSql).toContain('updated');
     } catch (error) {
       console.log('CTE getDynamicSql error:', error);
-      // エラーが発生した場合、CTEのラッピングが必要かもしれない
+      // If error occurs, CTE wrapping might be needed
       expect(error).toBeDefined();
     }
   });
 
   it('should handle CTE dependencies properly', async () => {
-    // 依存関係を持つCTEのテスト
+    // Test CTE with dependencies
     const dependencyCte = new SqlModelEntity('cte', 'base_data', 'SELECT 1 as value');
     cteModel.addDependency(dependencyCte);
     
