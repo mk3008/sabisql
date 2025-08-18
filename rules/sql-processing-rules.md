@@ -1,6 +1,6 @@
 # SQL Processing Rules
 
-Core rules for SQL parsing, processing, and execution.
+Core rules for SQL parsing, processing, and PostgreSQL execution.
 
 ## rawsql-ts Usage (MANDATORY)
 ALL SQL parsing must use rawsql-ts - no exceptions.
@@ -39,20 +39,57 @@ export function processCteQuery(sql: string): SelectQuery {
 }
 ```
 
-## PGlite Constraints (CRITICAL)
-Use only for SQL validation. Schema/data operations forbidden.
+## PostgreSQL Execution (CRITICAL)
+Use node-postgres (pg) library for actual database operations. Validate SQL syntax using rawsql-ts before execution.
 
 ```typescript
-// Safe: SQL validation only
-const db = new PGlite();
-try {
-  await db.exec(userSql);
-} catch (error) {
-  throw new ValidationError('Invalid SQL syntax');
+import { Pool } from 'pg';
+
+// SQL syntax validation before execution
+export async function validateAndExecute(sql: string, pool: Pool): Promise<QueryResult> {
+  // 1. Parse and validate syntax using rawsql-ts
+  try {
+    SelectQueryParser.parse(sql);
+  } catch (error) {
+    throw new ValidationError('Invalid SQL syntax', error);
+  }
+  
+  // 2. Execute on PostgreSQL
+  try {
+    const result = await pool.query(sql);
+    return result;
+  } catch (error) {
+    throw new ExecutionError('Query execution failed', error);
+  }
 }
 
-// Forbidden: Schema/data operations
-await db.exec('CREATE TABLE users (...)');    // FORBIDDEN
-await db.exec('INSERT INTO users VALUES(...)'); // FORBIDDEN
-await db.exec('DROP TABLE users');            // FORBIDDEN
+// Connection pool management
+export function createConnectionPool(config: ConnectionConfig): Pool {
+  return new Pool({
+    host: config.host,
+    port: config.port,
+    database: config.database,
+    user: config.username,
+    password: config.password,
+    ssl: config.ssl,
+    max: 10, // Maximum connections
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 2000,
+  });
+}
+```
+
+## Security Constraints (CRITICAL)
+Never store passwords in plain text. Use secure credential management.
+
+```typescript
+// ✅ Secure: Runtime password input
+const password = await promptPassword('Database password: ');
+
+// ✅ Secure: OS keyring integration
+const password = await keytar.getPassword('zosql-editor', username);
+
+// ❌ FORBIDDEN: Plain text storage
+const config = { password: 'secret123' }; // NEVER DO THIS
+await fs.writeFile('config.json', JSON.stringify(config)); // FORBIDDEN
 ```

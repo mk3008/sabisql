@@ -29,9 +29,9 @@ This file serves as an agent directory for Claude Code when working with this re
 **What it does**: Guides developers through development workflows including Git operations, code patterns, and project-specific conventions.
 
 ### 🔄 sql-processing-agent
-**Purpose**: SQL parsing and workspace management specialist  
-**Use for**: SQL parsing, CTE handling, rawsql-ts integration, PGlite validation  
-**What it does**: Expert in SQL parsing using rawsql-ts, CTE decomposition/composition, and workspace SQL management.
+**Purpose**: SQL parsing and PostgreSQL execution specialist  
+**Use for**: SQL parsing, CTE handling, rawsql-ts integration, PostgreSQL query execution  
+**What it does**: Expert in SQL parsing using rawsql-ts, CTE decomposition/composition, and PostgreSQL query validation/execution.
 
 ### 🎨 ui-development-agent
 **Purpose**: React and UI development specialist  
@@ -62,6 +62,16 @@ This file serves as an agent directory for Claude Code when working with this re
 **Purpose**: Playwright test recording and export functionality specialist  
 **Use for**: Test recording via codegen, automated test generation, export management  
 **What it does**: Records user interactions to generate test code, optimizes exported tests for maintainability, manages test artifacts and reports, and maintains export configurations.
+
+### 🔐 postgresql-security-agent
+**Purpose**: PostgreSQL connection security and credential management specialist  
+**Use for**: Connection configuration, password security, keyring integration, SSL setup  
+**What it does**: Manages secure PostgreSQL connections, implements credential encryption, integrates with OS keyring systems, and ensures database security best practices.
+
+### 📦 cli-packaging-agent
+**Purpose**: npm package development and CLI implementation specialist  
+**Use for**: Package configuration, CLI interface design, local development setup  
+**What it does**: Configures package.json for npm distribution, implements CLI interfaces, manages local development workflows, and handles package deployment.
 
 ---
 

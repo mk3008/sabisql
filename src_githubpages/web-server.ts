@@ -144,6 +144,7 @@ export class WebServer {
     
     // SQL Formatter API
     this.app.post('/api/format-sql', this.sqlFormatterApi.handleFormatSql.bind(this.sqlFormatterApi));
+    this.app.post('/api/validate-sql', this.sqlFormatterApi.handleValidateSql.bind(this.sqlFormatterApi));
     this.app.get('/api/formatter-config', this.sqlFormatterApi.handleGetFormatterConfig.bind(this.sqlFormatterApi));
     this.app.put('/api/formatter-config', this.sqlFormatterApi.handleUpdateFormatterConfig.bind(this.sqlFormatterApi));
     

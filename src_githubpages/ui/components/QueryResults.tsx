@@ -26,6 +26,84 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, o
   // State for selected row and cell
   const [selectedRowIndex, setSelectedRowIndex] = React.useState<number | null>(null);
   const [selectedCellColumn, setSelectedCellColumn] = React.useState<string | null>(null);
+
+  // Export functions
+  const exportToCSV = (data: readonly Record<string, unknown>[]) => {
+    if (data.length === 0) return;
+    
+    const columns = Object.keys(data[0]);
+    const csvContent = [
+      // Header row
+      columns.map(col => `"${col.replace(/"/g, '""')}"`).join(','),
+      // Data rows
+      ...data.map(row => 
+        columns.map(col => {
+          const value = row[col];
+          if (value === null) return '';
+          if (value === undefined) return '';
+          const stringValue = String(value).replace(/"/g, '""');
+          return `"${stringValue}"`;
+        }).join(',')
+      )
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `query_results_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const exportToJSON = (data: readonly Record<string, unknown>[]) => {
+    const jsonContent = JSON.stringify(data, null, 2);
+    const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `query_results_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const copyToClipboard = async (data: readonly Record<string, unknown>[]) => {
+    if (data.length === 0) return;
+    
+    const columns = Object.keys(data[0]);
+    const tsvContent = [
+      // Header row
+      columns.join('\t'),
+      // Data rows
+      ...data.map(row => 
+        columns.map(col => {
+          const value = row[col];
+          if (value === null) return '';
+          if (value === undefined) return '';
+          return String(value).replace(/\t/g, ' ').replace(/\n/g, ' ');
+        }).join('\t')
+      )
+    ].join('\n');
+
+    try {
+      await navigator.clipboard.writeText(tsvContent);
+      // Could add a toast notification here
+      console.log('Results copied to clipboard as TSV');
+    } catch (err) {
+      console.error('Failed to copy to clipboard:', err);
+      // Fallback: create a temporary textarea
+      const textarea = document.createElement('textarea');
+      textarea.value = tsvContent;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+  };
   
   console.log('[DEBUG] QueryResults component:', {
     isVisible,
@@ -279,6 +357,33 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, isVisible, o
               </>
             )}
           </div>
+          
+          {/* Export Buttons */}
+          {rows.length > 0 && isRecordArray(rows) && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => exportToCSV(rows)}
+                className="px-2 py-1 text-xs bg-primary-600 text-white rounded hover:bg-primary-700 transition-colors"
+                title="Export as CSV"
+              >
+                CSV
+              </button>
+              <button
+                onClick={() => exportToJSON(rows)}
+                className="px-2 py-1 text-xs bg-success text-white rounded hover:bg-green-600 transition-colors"
+                title="Export as JSON"
+              >
+                JSON
+              </button>
+              <button
+                onClick={() => copyToClipboard(rows)}
+                className="px-2 py-1 text-xs bg-dark-hover text-dark-text-primary rounded hover:bg-dark-active transition-colors border border-dark-border-primary"
+                title="Copy as TSV"
+              >
+                Copy
+              </button>
+            </div>
+          )}
           
           <button
             onClick={onClose}

@@ -2,46 +2,84 @@
 
 ## Essential Commands
 
-### Development & Build
-- `npm run dev` - Start dev server (port 3000)
-- `npm run build` - Production build  
-- `npm run build:github` - GitHub Pages build
-- `npm run preview` - Preview production build
+### Package Development & CLI
+- `npm run dev` - Start local development server
+- `npm run build` - Build for npm package distribution
+- `npm run start` - Start CLI application locally
+- `npm run package` - Prepare package for npm publish
 
 ### Testing & Quality
-- `npm run test` / `test:run` / `test:ui` - Testing options
+- `npm run test` / `test:run` / `test:ui` - Testing options (Jest + Playwright)
+- `npm run test:e2e` - Playwright E2E tests for CLI interface
 - `npm run lint` / `lint:fix` - ESLint checks
 - `tsc --noEmit` - Type checking only
 
 ### Quality Gates (matches CI)
 - `npm run ci:essential` - TypeScript + ESLint
 - `npm run ci:check` - Essential + Tests
-- `npm run ci:full` - Check + Build
+- `npm run ci:full` - Check + Build + E2E
 - `npm run quality` / `quality:fix` - Development workflow
 
-## Configuration
+## npm Package Configuration
 
-### Environment Config (`zosql.config.json`)
-- **Logging**: Controls debug output to `.tmp/` directory
-- **Server**: Port (3000) and host settings
+### Package Structure
+```
+zosql-editor/
+├── bin/zosql-editor.js      # CLI entry point
+├── dist/                    # Built application
+├── lib/                     # Core library files
+└── package.json             # npm package config
+```
+
+### CLI Development
+- **Entry Point**: `bin/zosql-editor.js`
+- **Server**: Express server for local web interface
+- **Port**: Default 3000, configurable via `--port` flag
+
+### Environment Config
+- **Connection Config**: `~/.zosql/connections.json` (PostgreSQL connections)
+- **App Config**: `~/.zosql/config.json` (application settings)
+- **Security**: Use OS keyring for password storage
 
 ### Path Aliases  
 - `@/` → `./src/`, `@core/` → `./src/core/`, `@adapters/` → `./src/adapters/`
 - `@ui/` → `./src/ui/`, `@shared/` → `./src/shared/`
+- `@cli/` → `./src/cli/`, `@server/` → `./src/server/`
 
-### GitHub Pages
-- Build target: `docs/` directory
-- Use `npm run build:github` for deployment
+### Local Development Setup
+```bash
+# Install dependencies
+npm install
+
+# Install CLI globally (development)
+npm link
+
+# Run CLI locally
+zosql-editor --host localhost --port 5432 --database mydb
+
+# Development server (without CLI)
+npm run dev
+```
 
 ### Logging System
-- **Files**: `.tmp/debug.log`, `.tmp/error.log`, `.tmp/intellisense.log`, `.tmp/query.log`
-- **Control**: Environment variables `ZOSQL_LOG_ENABLED`, `ZOSQL_LOG_CONSOLE`, etc.
+- **Files**: `~/.zosql/logs/debug.log`, `~/.zosql/logs/error.log`, `~/.zosql/logs/query.log`
+- **Control**: CLI flags `--verbose`, `--quiet`, `--log-level`
+- **Security**: Never log passwords or connection strings
 
 ### Key Technologies
-- **rawsql-ts** + **PGlite**: SQL processing → See `rules/sql-processing-rules.md`
+- **rawsql-ts** + **PostgreSQL**: SQL processing → See `rules/sql-processing-rules.md`
+- **node-postgres (pg)**: PostgreSQL connection management
 - **Monaco Editor**: SQL editing → See `rules/monaco-editor-rules.md`  
-- **Zustand**: State management
-- **DI Container**: `src/core/di/container.ts`
+- **Express**: Local web server for UI
+- **Commander.js**: CLI argument parsing
+- **keytar**: OS keyring integration for secure credentials
 
-### Legacy
-JavaScript implementation preserved in `backup-old-implementation/` for reference. Current implementation uses React + TypeScript with hexagonal architecture.
+### Security Requirements
+- **Credential Storage**: OS keyring (keytar) or runtime input only
+- **File Permissions**: Config files must be 600 (owner read/write only)
+- **SSL/TLS**: Required for production PostgreSQL connections
+- **Input Validation**: All connection parameters validated → See `rules/postgresql-security-rules.md`
+
+### Legacy Reference
+- **GitHub Pages Version**: Preserved in `src_githubpages/` for reference
+- **PGlite Implementation**: Available for studying browser-based SQL execution patterns

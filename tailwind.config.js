@@ -8,12 +8,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        // VS Code Dark Theme inspired colors
+        // VS Code Theme inspired colors
         primary: {
           500: '#0e639c',
           600: '#007acc',
           700: '#0c5d8a'
         },
+        
+        // Dark theme (default)
         dark: {
           // Background colors
           primary: '#1e1e1e',
@@ -37,7 +39,31 @@ export default {
           }
         },
         
-        // Status colors
+        // Light theme
+        light: {
+          // Background colors
+          primary: '#ffffff',
+          secondary: '#f8f9fa', 
+          tertiary: '#e9ecef',
+          hover: '#f1f3f4',
+          active: '#e8e8e8',
+          
+          // Text colors
+          text: {
+            primary: '#333333',
+            secondary: '#666666',
+            white: '#000000',
+            muted: '#999999'
+          },
+          
+          // Border colors
+          border: {
+            primary: '#dee2e6',
+            accent: '#007acc'
+          }
+        },
+        
+        // Status colors (theme-independent)
         success: '#4caf50',
         warning: '#ffa500', 
         error: '#f44336',

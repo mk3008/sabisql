@@ -86,7 +86,7 @@ export const initialAppState: AppState = {
   },
   ui: {
     sidebarOpen: true,
-    theme: 'light',
+    theme: 'dark', // Default to dark theme for SQL editing
     panelSizes: {
       sidebar: 250,
       editor: 600,

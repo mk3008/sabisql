@@ -69,18 +69,47 @@ export class SqlFormatterApi {
 
   public async handleFormatSql(req: Request, res: Response): Promise<void> {
     try {
-      const { sql } = req.body;
+      const { sql, validateOnly = false, includeMetadata = false } = req.body;
       
       if (!sql) {
         res.status(400).json({ success: false, error: 'SQL is required' });
         return;
       }
       
-      this.logger.log(`[SQL-FORMATTER] Formatting SQL (length: ${sql.length})`);
+      this.logger.log(`[SQL-FORMATTER] Processing SQL (length: ${sql.length}, validateOnly: ${validateOnly})`);
       
       try {
-        // Parse the SQL
+        // Parse the SQL first
         const query = SelectQueryParser.parse(sql);
+        
+        // Extract metadata if requested
+        let metadata = {};
+        if (includeMetadata) {
+          try {
+            const simpleQuery = query.type === 'WITH' ? query.toSimpleQuery() : query;
+            metadata = {
+              hasWithClause: query.type === 'WITH',
+              tableCount: simpleQuery.tableList?.length || 0,
+              columnCount: simpleQuery.columnList?.length || 0,
+              cteNames: query.type === 'WITH' ? (query.withClause?.tables?.map(t => t.name) || []) : [],
+              queryType: this.detectQueryType(sql)
+            };
+          } catch (metaError) {
+            this.logger.log(`[SQL-FORMATTER] Metadata extraction failed: ${metaError instanceof Error ? metaError.message : 'Unknown error'}`);
+          }
+        }
+        
+        // If validation only, return early
+        if (validateOnly) {
+          this.logger.log('[SQL-FORMATTER] SQL validation successful');
+          res.json({
+            success: true,
+            isValid: true,
+            originalSql: sql,
+            metadata
+          });
+          return;
+        }
         
         // Load formatter configuration
         const config = this.loadFormatterConfig();
@@ -110,9 +139,11 @@ export class SqlFormatterApi {
         
         res.json({
           success: true,
+          isValid: true,
           formatted: formattedSql,
           formattedSql,
-          originalSql: sql
+          originalSql: sql,
+          metadata
         });
       } catch (parseError) {
         const errorMessage = parseError instanceof Error ? parseError.message : 'SQL parsing failed';
@@ -120,12 +151,101 @@ export class SqlFormatterApi {
         
         res.json({
           success: false,
+          isValid: false,
           error: errorMessage,
-          originalSql: sql
+          originalSql: sql,
+          metadata: includeMetadata ? { parseError: errorMessage } : undefined
         });
       }
     } catch (error) {
       this.logger.log(`[SQL-FORMATTER] API error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  private detectQueryType(sql: string): string {
+    const trimmedSql = sql.trim().toUpperCase();
+    if (trimmedSql.startsWith('SELECT') || trimmedSql.startsWith('WITH')) {
+      return 'SELECT';
+    } else if (trimmedSql.startsWith('INSERT')) {
+      return 'INSERT';
+    } else if (trimmedSql.startsWith('UPDATE')) {
+      return 'UPDATE';
+    } else if (trimmedSql.startsWith('DELETE')) {
+      return 'DELETE';
+    } else if (trimmedSql.startsWith('CREATE')) {
+      return 'CREATE';
+    } else if (trimmedSql.startsWith('DROP')) {
+      return 'DROP';
+    } else if (trimmedSql.startsWith('ALTER')) {
+      return 'ALTER';
+    }
+    return 'UNKNOWN';
+  }
+
+  public async handleValidateSql(req: Request, res: Response): Promise<void> {
+    try {
+      const { sql, includePGValidation = false } = req.body;
+      
+      if (!sql) {
+        res.status(400).json({ success: false, error: 'SQL is required' });
+        return;
+      }
+      
+      this.logger.log(`[SQL-FORMATTER] Validating SQL (length: ${sql.length}, PG validation: ${includePGValidation})`);
+      
+      try {
+        // Primary validation with rawsql-ts
+        const query = SelectQueryParser.parse(sql);
+        
+        let pgValidationResult = null;
+        
+        // Optional PostgreSQL syntax validation with PGlite
+        if (includePGValidation) {
+          try {
+            // Dynamic import PGlite for validation only
+            const { PGlite } = await import('@electric-sql/pglite');
+            const db = new PGlite();
+            
+            // Use EXPLAIN to validate without executing
+            await db.exec(`EXPLAIN ${sql}`);
+            pgValidationResult = { valid: true };
+            
+          } catch (pgError) {
+            pgValidationResult = {
+              valid: false,
+              error: pgError instanceof Error ? pgError.message : 'PostgreSQL validation failed'
+            };
+          }
+        }
+        
+        this.logger.log('[SQL-FORMATTER] SQL validation completed');
+        
+        res.json({
+          success: true,
+          isValid: true,
+          rawsqlValidation: { valid: true },
+          postgresqlValidation: pgValidationResult,
+          originalSql: sql
+        });
+        
+      } catch (parseError) {
+        const errorMessage = parseError instanceof Error ? parseError.message : 'SQL validation failed';
+        this.logger.log(`[SQL-FORMATTER] SQL validation failed: ${errorMessage}`);
+        
+        res.json({
+          success: false,
+          isValid: false,
+          rawsqlValidation: {
+            valid: false,
+            error: errorMessage
+          },
+          postgresqlValidation: null,
+          originalSql: sql
+        });
+      }
+    } catch (error) {
+      this.logger.log(`[SQL-FORMATTER] Validation API error: ${error instanceof Error ? error.message : 'Unknown error'}`);
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }

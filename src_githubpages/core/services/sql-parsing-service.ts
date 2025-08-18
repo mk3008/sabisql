@@ -218,7 +218,7 @@ export const extractCteInfo = (sql: string): CteInfo[] => {
 };
 
 /**
- * Validate SQL syntax
+ * Validate SQL syntax using rawsql-ts
  */
 export const validateSQL = (sql: string): { isValid: boolean; errors: string[] } => {
   const parseResult = parseSQL(sql);
@@ -241,6 +241,54 @@ export const validateSQL = (sql: string): { isValid: boolean; errors: string[] }
     isValid: !parseResult.structure.hasErrors,
     errors: parseResult.structure.errorMessages
   };
+};
+
+/**
+ * Extract table and column information from parsed SQL
+ */
+export const extractSqlMetadata = (sql: string): {
+  tables: string[];
+  columns: string[];
+  isValid: boolean;
+  error?: string;
+} => {
+  try {
+    const query = SelectQueryParser.parse(sql);
+    const simpleQuery = query.type === 'WITH' ? query.toSimpleQuery() : query;
+    
+    // Extract table names from the query
+    const tables: string[] = [];
+    if (simpleQuery.tableList) {
+      simpleQuery.tableList.forEach(table => {
+        if (table.name) {
+          tables.push(table.name);
+        }
+      });
+    }
+    
+    // Extract column names from the query
+    const columns: string[] = [];
+    if (simpleQuery.columnList) {
+      simpleQuery.columnList.forEach(column => {
+        if (column.name && column.name !== '*') {
+          columns.push(column.name);
+        }
+      });
+    }
+    
+    return {
+      tables: [...new Set(tables)], // Remove duplicates
+      columns: [...new Set(columns)], // Remove duplicates
+      isValid: true
+    };
+  } catch (error) {
+    return {
+      tables: [],
+      columns: [],
+      isValid: false,
+      error: error instanceof Error ? error.message : 'Unknown parsing error'
+    };
+  }
 };
 
 /**
@@ -314,16 +362,68 @@ const getCteDependencyOrder = (targetCte: SqlModelEntity, allCteModels: SqlModel
 
 
 /**
- * Format SQL using rawsql-ts formatter
+ * Format SQL using rawsql-ts formatter with workspace settings
  */
-export const formatSQL = (sql: string): string => {
+export const formatSQL = (sql: string, formatterOptions?: Record<string, unknown>): string => {
   try {
-    // Use existing formatting functionality from workspace-service
-    SelectQueryParser.parse(sql);
-    // TODO: Implement formatting logic based on parsed query
-    return sql; // Temporary fallback
+    // Parse the SQL first to validate syntax
+    const query = SelectQueryParser.parse(sql);
+    
+    // Use provided formatter options or default ones
+    const options = formatterOptions || {
+      identifierEscape: { start: "", end: "" },
+      parameterSymbol: ":",
+      parameterStyle: "named",
+      indentSize: 4,
+      indentChar: " ",
+      newline: "\n",
+      keywordCase: "lower",
+      commaBreak: "before",
+      andBreak: "before",
+      exportComment: true
+    };
+    
+    // Create SqlFormatter instance
+    const { SqlFormatter } = require('rawsql-ts');
+    const formatter = new SqlFormatter(options);
+    
+    // Format the parsed query
+    const formatResult = formatter.format(query);
+    
+    // Return formatted SQL - handle both string and object formats
+    return typeof formatResult === 'string' 
+      ? formatResult 
+      : formatResult.formattedSql || sql;
+      
   } catch (error) {
     console.warn('Failed to format SQL:', error);
     return sql; // Return original if formatting fails
+  }
+};
+
+/**
+ * Format SQL using workspace formatter settings
+ */
+export const formatSQLWithWorkspace = (sql: string, workspace?: { formatter?: { getSqlFormatter: () => any } }): string => {
+  try {
+    if (!workspace?.formatter) {
+      return formatSQL(sql);
+    }
+    
+    // Parse the SQL first
+    const query = SelectQueryParser.parse(sql);
+    
+    // Use workspace formatter
+    const formatter = workspace.formatter.getSqlFormatter();
+    const formatResult = formatter.format(query);
+    
+    // Return formatted SQL
+    return typeof formatResult === 'string' 
+      ? formatResult 
+      : formatResult.formattedSql || sql;
+      
+  } catch (error) {
+    console.warn('Failed to format SQL with workspace settings:', error);
+    return formatSQL(sql); // Fallback to default formatting
   }
 };

@@ -440,3 +440,166 @@ export const executeSqlSafely = async (params: SqlExecutionParams): Promise<Quer
     );
   }
 };
+
+// ===== SQL PROCESSING PIPELINE INTEGRATION =====
+
+/**
+ * SQL Processing Pipeline integrated with execution
+ * Provides unified interface for SQL parsing, formatting, validation, and execution
+ */
+
+import { SelectQueryParser, SqlFormatter } from 'rawsql-ts';
+import { parseSQL, validateSQL, formatSQL, formatSQLWithWorkspace, extractSqlMetadata } from './sql-parsing-service.js';
+import * as Result from '../../lib/functional/result.js';
+
+export interface SqlProcessingResult {
+  originalSql: string;
+  formattedSql: string;
+  isValid: boolean;
+  errors: string[];
+  metadata: {
+    tables: string[];
+    columns: string[];
+    ctes: string[];
+    hasWithClause: boolean;
+  };
+  executionReady: boolean;
+}
+
+export interface SqlFormatOptions {
+  useWorkspaceSettings?: boolean;
+  customOptions?: Record<string, unknown>;
+}
+
+export interface SqlValidationOptions {
+  includeCteValidation?: boolean;
+  checkSyntaxOnly?: boolean;
+  validateWithPostgreSQL?: boolean;
+}
+
+/**
+ * Process SQL through complete pipeline: parse, validate, format
+ */
+export const processSqlPipeline = async (
+  sql: string, 
+  workspace?: WorkspaceEntity,
+  options: {
+    format?: SqlFormatOptions;
+    validate?: SqlValidationOptions;
+  } = {}
+): Promise<SqlProcessingResult> => {
+  const result: SqlProcessingResult = {
+    originalSql: sql,
+    formattedSql: sql,
+    isValid: false,
+    errors: [],
+    metadata: {
+      tables: [],
+      columns: [],
+      ctes: [],
+      hasWithClause: false
+    },
+    executionReady: false
+  };
+
+  try {
+    // Step 1: Parse and validate SQL
+    const parseResult = parseSQL(sql);
+    if (!parseResult.success) {
+      result.errors.push(parseResult.error?.message || 'Parsing failed');
+      return result;
+    }
+
+    result.isValid = true;
+    
+    // Step 2: Extract metadata
+    const metadata = extractSqlMetadata(sql);
+    if (metadata.isValid) {
+      result.metadata.tables = metadata.tables;
+      result.metadata.columns = metadata.columns;
+      
+      // Check for WITH clause
+      try {
+        const query = SelectQueryParser.parse(sql);
+        result.metadata.hasWithClause = query.type === 'WITH';
+        
+        // Extract CTE names if WITH clause exists
+        if (result.metadata.hasWithClause && query.type === 'WITH') {
+          result.metadata.ctes = query.withClause?.tables?.map(table => table.name) || [];
+        }
+      } catch (error) {
+        console.warn('Failed to extract WITH clause info:', error);
+      }
+    }
+
+    // Step 3: Format SQL
+    try {
+      if (options.format?.useWorkspaceSettings && workspace) {
+        result.formattedSql = formatSQLWithWorkspace(sql, workspace);
+      } else if (options.format?.customOptions) {
+        result.formattedSql = formatSQL(sql, options.format.customOptions);
+      } else {
+        result.formattedSql = formatSQL(sql);
+      }
+    } catch (error) {
+      console.warn('Formatting failed, using original SQL:', error);
+      result.formattedSql = sql;
+    }
+
+    // Step 4: Additional validation if requested
+    if (options.validate?.includeCteValidation && workspace) {
+      const cteNames = result.metadata.ctes;
+      const workspaceCtes = workspace.getCteModels();
+      
+      for (const cteName of cteNames) {
+        const cteModel = workspaceCtes.find(model => model.name === cteName);
+        if (!cteModel) {
+          result.errors.push(`CTE '${cteName}' is referenced but not found in workspace`);
+        }
+      }
+    }
+
+    result.executionReady = result.isValid && result.errors.length === 0;
+    
+  } catch (error) {
+    result.errors.push(error instanceof Error ? error.message : 'Unknown processing error');
+  }
+
+  return result;
+};
+
+/**
+ * Format SQL with workspace formatter settings
+ */
+export const formatSqlWithWorkspace = (sql: string, workspace?: WorkspaceEntity): Result.Result<string, Error> => {
+  return Result.tryCatch(() => {
+    if (workspace) {
+      return formatSQLWithWorkspace(sql, workspace);
+    } else {
+      return formatSQL(sql);
+    }
+  });
+};
+
+/**
+ * Validate SQL syntax using rawsql-ts
+ */
+export const validateSqlSyntax = (sql: string): Result.Result<{ isValid: boolean; errors: string[] }, Error> => {
+  return Result.tryCatch(() => {
+    return validateSQL(sql);
+  });
+};
+
+/**
+ * Extract SQL metadata (tables, columns, etc.) 
+ */
+export const extractSqlMetadataFunc = (sql: string): Result.Result<{
+  tables: string[];
+  columns: string[];
+  isValid: boolean;
+  error?: string;
+}, Error> => {
+  return Result.tryCatch(() => {
+    return extractSqlMetadata(sql);
+  });
+};

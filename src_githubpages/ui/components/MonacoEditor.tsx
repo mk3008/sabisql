@@ -2,12 +2,14 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import Editor, { Monaco } from '@monaco-editor/react';
 import { editor } from 'monaco-editor';
 import { useEditor } from '../context/EditorContext';
+import { useAppContext } from '../hooks/useAppContext';
 import { WorkspaceEntity } from '@shared/types';
 import { DebugLogger } from '../../utils/debug-logger';
 import { getCteAtCursor } from '../../core/services/sql-parsing-service.js';
 
-// Global flag to ensure theme is only defined once across all editor instances
-let globalThemeInitialized = false;
+// Global flags to ensure themes are only defined once across all editor instances
+let globalDarkThemeInitialized = false;
+let globalLightThemeInitialized = false;
 
 interface MonacoEditorProps {
   value: string;
@@ -45,6 +47,8 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
   const { setEditorRef } = useEditor();
+  const { state } = useAppContext();
+  const currentTheme = state.ui.theme;
   
   // Suppress unused variable warning for refreshTrigger (may be used in future for forced refreshes)
   void refreshTrigger;
@@ -93,6 +97,65 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
     editorRef.current = editor;
     monacoRef.current = monaco;
     
+    // SQL validation integration (if enabled)
+    if (language === 'sql' && !readOnly) {
+      // Set up real-time SQL validation
+      let validationTimeout: NodeJS.Timeout;
+      
+      const validateSqlContent = async (sql: string) => {
+        if (!sql.trim()) return;
+        
+        try {
+          const response = await fetch('/api/validate-sql', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              sql,
+              includePGValidation: false // Basic validation only for performance
+            })
+          });
+          
+          const result = await response.json();
+          
+          // Clear existing markers
+          monaco.editor.setModelMarkers(editor.getModel()!, 'sql-validation', []);
+          
+          if (!result.isValid && result.rawsqlValidation?.error) {
+            // Add error marker
+            const markers: editor.IMarkerData[] = [{
+              severity: monaco.MarkerSeverity.Error,
+              message: result.rawsqlValidation.error,
+              startLineNumber: 1,
+              startColumn: 1,
+              endLineNumber: 1,
+              endColumn: 1
+            }];
+            
+            monaco.editor.setModelMarkers(editor.getModel()!, 'sql-validation', markers);
+          }
+        } catch (error) {
+          console.warn('SQL validation failed:', error);
+        }
+      };
+      
+      // Debounced validation on content change
+      editor.onDidChangeModelContent(() => {
+        clearTimeout(validationTimeout);
+        validationTimeout = setTimeout(() => {
+          const sql = editor.getValue();
+          validateSqlContent(sql);
+        }, 1000); // 1 second debounce
+      });
+      
+      // Initial validation
+      setTimeout(() => {
+        const sql = editor.getValue();
+        if (sql.trim()) {
+          validateSqlContent(sql);
+        }
+      }, 500);
+    }
+    
     // Register main editor for global access
     if (isMainEditor) {
       setEditorRef(editor);
@@ -102,8 +165,8 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
     console.log('[DEBUG] Monaco Editor readOnly prop:', readOnly);
     console.log('[DEBUG] Monaco Editor options:', options);
     
-    // Define custom dark theme only once globally to prevent flicker
-    if (!globalThemeInitialized) {
+    // Define custom themes only once globally to prevent flicker
+    if (!globalDarkThemeInitialized) {
       console.log('[DEBUG] Initializing zosql-dark theme globally');
       monaco.editor.defineTheme('zosql-dark', {
         base: 'vs-dark',
@@ -129,12 +192,44 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
           'editorLineNumber.activeForeground': '#c6c6c6'
         }
       });
-      globalThemeInitialized = true;
+      globalDarkThemeInitialized = true;
       console.log('[DEBUG] zosql-dark theme defined globally');
     }
+
+    if (!globalLightThemeInitialized) {
+      console.log('[DEBUG] Initializing zosql-light theme globally');
+      monaco.editor.defineTheme('zosql-light', {
+        base: 'vs',
+        inherit: true,
+        rules: [
+          { token: 'keyword', foreground: '0000ff' },
+          { token: 'keyword.uppercase', foreground: '0000ff' },
+          { token: 'string', foreground: 'a31515' },
+          { token: 'comment', foreground: '008000' },
+          { token: 'number', foreground: '098658' },
+          { token: 'operator', foreground: '000000' },
+          { token: 'delimiter', foreground: '000000' }
+        ],
+        colors: {
+          'editor.background': '#ffffff',
+          'editor.foreground': '#000000',
+          'editor.lineHighlightBackground': '#f1f3f4',
+          'editor.selectionBackground': '#0078d4',
+          'editor.inactiveSelectionBackground': '#e5e5e5',
+          'editorCursor.foreground': '#000000',
+          'editorWhitespace.foreground': '#b3b3b3',
+          'editorLineNumber.foreground': '#999999',
+          'editorLineNumber.activeForeground': '#333333'
+        }
+      });
+      globalLightThemeInitialized = true;
+      console.log('[DEBUG] zosql-light theme defined globally');
+    }
     
-    // Set the custom theme (this is lightweight and doesn't cause flicker)
-    monaco.editor.setTheme('zosql-dark');
+    // Set the appropriate theme based on current theme state
+    const themeName = currentTheme === 'light' ? 'zosql-light' : 'zosql-dark';
+    monaco.editor.setTheme(themeName);
+    console.log('[DEBUG] Applied Monaco theme:', themeName);
     
     // Force language configuration for SQL (even if already set)
     if (language === 'sql') {
@@ -366,6 +461,15 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
     }
   }, [language]);
 
+  // Watch for theme changes and update Monaco editor
+  useEffect(() => {
+    if (editorRef.current && monacoRef.current) {
+      const themeName = currentTheme === 'light' ? 'zosql-light' : 'zosql-dark';
+      monacoRef.current.editor.setTheme(themeName);
+      console.log('[DEBUG] Theme changed, applied Monaco theme:', themeName);
+    }
+  }, [currentTheme]);
+
   // Watch for workspace formatter changes and update indent settings
   // Use stable values to prevent infinite re-renders
   const workspaceIndentSize = workspace ? getIndentSize() : 4;
@@ -482,10 +586,11 @@ export const MonacoEditor: React.FC<MonacoEditorProps> = ({
   }, [searchTerm]);
 
 
-  // Get dynamic options based on formatter configuration
+  // Get dynamic options based on formatter configuration and theme
   const indentSize = getIndentSize();
+  const themeName = currentTheme === 'light' ? 'zosql-light' : 'zosql-dark';
   const dynamicOptions = {
-    theme: 'zosql-dark',
+    theme: themeName,
     fontSize: 14,
     fontFamily: 'Consolas, Monaco, Courier New, monospace',
     lineNumbers: 'on' as editor.LineNumbersType,

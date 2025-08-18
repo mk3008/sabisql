@@ -1,5 +1,6 @@
 import React from 'react';
 import { WorkspaceEntity } from '@core/entities/workspace';
+import { ThemeToggle } from '../ThemeToggle';
 
 interface HeaderRightSectionProps {
   onToggleRightSidebar: () => void;
@@ -61,6 +62,8 @@ export const HeaderRightSection: React.FC<HeaderRightSectionProps> = ({
       </button>
       
       <div className="w-px h-6 bg-dark-border-primary mx-2"></div>
+      
+      <ThemeToggle />
       
       <button
         onClick={onToggleRightSidebar}
