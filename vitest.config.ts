@@ -20,11 +20,11 @@ export default defineConfig(({ mode }) => {
       }
     },
     test: {
-      include: ['test/**/*.test.ts', 'test/**/*.test.tsx', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
+      include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
       exclude: ['node_modules', 'dist'],
       environment: 'jsdom',
       globals: true,
-      setupFiles: ['./test/setup.ts']
+      setupFiles: ['./tests/unit/setup.ts']
     }
   };
 });
