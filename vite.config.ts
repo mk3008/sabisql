@@ -51,7 +51,7 @@ export default defineConfig(({ command, mode }) => {
       // Proxy API requests to backend during development
       proxy: {
         '/api': {
-          target: 'http://localhost:8080',
+          target: `http://localhost:${process.env.API_PORT || 3001}`,
           changeOrigin: true,
           secure: false,
           configure: (proxy, _options) => {
@@ -70,7 +70,7 @@ export default defineConfig(({ command, mode }) => {
       cors: true,
       proxy: {
         '/api': {
-          target: 'http://localhost:8080',
+          target: `http://localhost:${process.env.API_PORT || 3001}`,
           changeOrigin: true,
           secure: false,
         },

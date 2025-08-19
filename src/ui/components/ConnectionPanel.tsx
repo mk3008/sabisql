@@ -34,6 +34,9 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   const { theme } = useTheme();
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showSaveOption, setShowSaveOption] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [lastTestedConfig, setLastTestedConfig] = useState<ConnectionConfig | null>(null);
   
   const [formData, setFormData] = useState<ConnectionFormData>(() => ({
     host: connectionConfig?.host || 'localhost',
@@ -82,11 +85,16 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
 
       await onConnect(config);
       
+      // Show save option after successful connection test
+      setLastTestedConfig(config);
+      setShowSaveOption(true);
+      
       // Clear password after successful connection
       setFormData(prev => ({ ...prev, password: '' }));
 
     } catch (err) {
       setError((err as Error).message);
+      // Don't clear password on error - keep it for retry
     } finally {
       setIsConnecting(false);
     }
@@ -95,7 +103,39 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   const handleDisconnect = useCallback(() => {
     onDisconnect();
     setError(null);
+    setShowSaveOption(false);
+    setLastTestedConfig(null);
   }, [onDisconnect]);
+
+  const handleSaveConnection = useCallback(async () => {
+    if (!lastTestedConfig) return;
+    
+    try {
+      setIsSaving(true);
+      setError(null);
+      
+      const response = await fetch('/api/connections/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(lastTestedConfig)
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        setShowSaveOption(false);
+        setLastTestedConfig(null);
+        // Could show success message here
+      } else {
+        throw new Error(result.error || 'Failed to save connection');
+      }
+      
+    } catch (err) {
+      setError(`Save failed: ${(err as Error).message}`);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [lastTestedConfig]);
 
   const panelStyles = {
     container: {
@@ -345,6 +385,38 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               )}
             </button>
           </form>
+        )}
+
+        {/* Save Connection Button */}
+        {showSaveOption && (
+          <div style={{ marginTop: theme.spacing.lg }}>
+            <button
+              onClick={handleSaveConnection}
+              disabled={isSaving}
+              style={{
+                ...panelStyles.button,
+                ...panelStyles.connectButton,
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: theme.spacing.sm,
+                opacity: isSaving ? 0.7 : 1
+              }}
+            >
+              {isSaving ? (
+                <>
+                  <VscIcon name="loading" size={16} className="vsc-icon--loading" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <VscIcon name="save" size={16} />
+                  Save Connection
+                </>
+              )}
+            </button>
+          </div>
         )}
 
         {/* Disconnect Button */}

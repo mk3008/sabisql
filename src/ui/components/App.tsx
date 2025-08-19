@@ -7,7 +7,7 @@ import React, { useState, useCallback } from 'react';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { SqlEditor } from './SqlEditor';
 import { QueryResults } from './QueryResults';
-import { ConnectionPanel } from './ConnectionPanel';
+import { ServersList } from './ServersList';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConnectionConfig } from '@core/entities/connection';
@@ -42,7 +42,7 @@ const AppContent: React.FC = () => {
       const response = await fetch('/api/query/test-connection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ connection: config })
+        body: JSON.stringify(config)
       });
       
       const result = await response.json();
@@ -170,7 +170,7 @@ const AppContent: React.FC = () => {
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
-      padding: theme.spacing.md,
+      padding: '0.5rem', // Smaller padding
       borderBottom: `1px solid ${theme.colors.border}`,
       backgroundColor: theme.colors.surface
     },
@@ -213,7 +213,7 @@ const AppContent: React.FC = () => {
       alignItems: 'center'
     },
     statusBar: {
-      padding: `${theme.spacing.sm} ${theme.spacing.md}`,
+      padding: `${theme.spacing.xs} ${theme.spacing.sm}`, // Half the previous padding
       borderTop: `1px solid ${theme.colors.border}`,
       backgroundColor: theme.colors.surface,
       fontSize: theme.typography.fontSize.sm,
@@ -231,22 +231,6 @@ const AppContent: React.FC = () => {
         <h1 style={appStyles.title}>SabiSQL Editor</h1>
         <div style={appStyles.controls}>
           <ThemeToggle />
-          {appState.isConnected && (
-            <button
-              onClick={handleDisconnect}
-              style={{
-                padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                backgroundColor: theme.colors.error,
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: theme.borderRadius.md,
-                cursor: 'pointer',
-                fontSize: theme.typography.fontSize.sm
-              }}
-            >
-              Disconnect
-            </button>
-          )}
         </div>
       </header>
 
@@ -271,12 +255,12 @@ const AppContent: React.FC = () => {
 
       <div style={appStyles.content}>
         {/* Sidebar */}
-        <aside style={appStyles.sidebar}>
-          <ConnectionPanel
-            connectionConfig={appState.connectionConfig}
-            isConnected={appState.isConnected}
+        <aside style={{ ...appStyles.sidebar, width: 'auto' }}>
+          <ServersList
             onConnect={handleConnect}
             onDisconnect={handleDisconnect}
+            currentConnection={appState.connectionConfig}
+            isConnected={appState.isConnected}
           />
         </aside>
 

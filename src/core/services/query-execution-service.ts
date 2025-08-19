@@ -25,6 +25,17 @@ export interface ColumnInfo {
   readonly nullable: boolean;
 }
 
+export interface ConnectionTestResult {
+  readonly success: boolean;
+  readonly error?: string;
+  readonly serverInfo?: {
+    readonly version: string;
+    readonly host: string;
+    readonly port: number;
+    readonly database: string;
+  };
+}
+
 export interface QueryExecutionOptions {
   readonly timeout?: number; // milliseconds
   readonly maxRows?: number;
@@ -39,6 +50,7 @@ export interface QueryExecutionService {
   ) => Promise<QueryExecutionResult>;
   readonly validateQuery: (sql: string) => Promise<{ isValid: boolean; errors: readonly string[] }>;
   readonly cancelQuery: (queryId: string) => Promise<boolean>;
+  readonly testConnection: (config: ConnectionConfig) => Promise<ConnectionTestResult>;
 }
 
 // Default execution options
@@ -191,10 +203,67 @@ export const createQueryExecutionService = (): QueryExecutionService => {
     }
   };
   
+  const testConnection = async (config: ConnectionConfig): Promise<ConnectionTestResult> => {
+    let client: Client | null = null;
+    
+    try {
+      // Create PostgreSQL client
+      client = new Client({
+        host: config.host,
+        port: config.port,
+        database: config.database,
+        user: config.user,
+        password: config.password,
+        ssl: config.ssl || false,
+        connectionTimeoutMillis: 10000, // 10 second timeout
+        query_timeout: 5000, // 5 second query timeout
+      });
+      
+      // Connect to database
+      await client.connect();
+      
+      // Get server information
+      const versionResult = await client.query('SELECT version() as version');
+      const version = versionResult.rows[0]?.version || 'Unknown';
+      
+      // Get current database name (should match config.database)
+      const dbResult = await client.query('SELECT current_database() as database');
+      const currentDatabase = dbResult.rows[0]?.database || config.database;
+      
+      return {
+        success: true,
+        serverInfo: {
+          version,
+          host: config.host,
+          port: config.port,
+          database: currentDatabase
+        }
+      };
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown connection error';
+      
+      return {
+        success: false,
+        error: sanitizeErrorMessage(errorMessage)
+      };
+    } finally {
+      // Always close the connection
+      if (client) {
+        try {
+          await client.end();
+        } catch (closeError) {
+          console.warn('Error closing test connection:', closeError);
+        }
+      }
+    }
+  };
+
   return Object.freeze({
     executeQuery,
     validateQuery,
-    cancelQuery
+    cancelQuery,
+    testConnection
   });
 };
 
@@ -338,3 +407,4 @@ function getPostgreSQLTypeName(dataTypeID: number): string {
   
   return typeMap[dataTypeID] || `UNKNOWN(${dataTypeID})`;
 }
+

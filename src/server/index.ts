@@ -78,6 +78,205 @@ app.get('/api/health', (c) => {
   });
 });
 
+// Connection management endpoints
+app.post('/api/connections/save',
+  validator('json', (value) => {
+    const { host, port, database, user, password } = value;
+    
+    if (!host || typeof host !== 'string') {
+      throw new HTTPException(400, { message: 'Database host is required' });
+    }
+    
+    if (!port || typeof port !== 'number' || port < 1 || port > 65535) {
+      throw new HTTPException(400, { message: 'Valid database port (1-65535) is required' });
+    }
+    
+    if (!database || typeof database !== 'string') {
+      throw new HTTPException(400, { message: 'Database name is required' });
+    }
+    
+    if (!user || typeof user !== 'string') {
+      throw new HTTPException(400, { message: 'Database user is required' });
+    }
+    
+    if (!password || typeof password !== 'string') {
+      throw new HTTPException(400, { message: 'Database password is required' });
+    }
+    
+    return value;
+  }),
+  async (c) => {
+    try {
+      const { host, port, database, user, password, name, ssl } = await c.req.json();
+      
+      // Import credential manager
+      const { saveConnection } = await import('@adapters/security/credential-manager');
+      
+      // Create connection config
+      const config: ConnectionConfig = {
+        id: `conn_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
+        name: name || `${user}@${host}:${port}/${database}`,
+        host,
+        port,
+        database,
+        user,
+        password,
+        ssl: ssl || false,
+        createdAt: new Date(),
+        lastUsed: new Date()
+      };
+      
+      // Save connection securely
+      await saveConnection(config);
+      
+      return c.json({
+        success: true,
+        message: 'Connection saved successfully',
+        connectionId: config.id
+      });
+      
+    } catch (error) {
+      console.error('Save connection error:', error);
+      return c.json({
+        success: false,
+        message: 'Failed to save connection',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
+    }
+  }
+);
+
+app.get('/api/connections/list', async (c) => {
+  try {
+    // Import credential manager
+    const { listConnections } = await import('@adapters/security/credential-manager');
+    
+    const connections = await listConnections();
+    
+    return c.json({
+      success: true,
+      connections
+    });
+    
+  } catch (error) {
+    console.error('List connections error:', error);
+    return c.json({
+      success: false,
+      message: 'Failed to list connections',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    }, 500);
+  }
+});
+
+app.get('/api/connections/:id', async (c) => {
+  try {
+    const connectionId = c.req.param('id');
+    
+    if (!connectionId) {
+      throw new HTTPException(400, { message: 'Connection ID is required' });
+    }
+    
+    // Import credential manager
+    const { getConnection } = await import('@adapters/security/credential-manager');
+    
+    const connection = await getConnection(connectionId);
+    
+    if (!connection) {
+      throw new HTTPException(404, { message: 'Connection not found' });
+    }
+    
+    return c.json({
+      success: true,
+      connection
+    });
+    
+  } catch (error) {
+    console.error('Get connection error:', error);
+    
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
+    return c.json({
+      success: false,
+      message: 'Failed to get connection',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    }, 500);
+  }
+});
+
+// Database connection test endpoint
+app.post('/api/query/test-connection', 
+  validator('json', (value) => {
+    const { host, port, database, user, password } = value;
+    
+    if (!host || typeof host !== 'string') {
+      throw new HTTPException(400, { message: 'Database host is required' });
+    }
+    
+    if (!port || typeof port !== 'number' || port < 1 || port > 65535) {
+      throw new HTTPException(400, { message: 'Valid database port (1-65535) is required' });
+    }
+    
+    if (!database || typeof database !== 'string') {
+      throw new HTTPException(400, { message: 'Database name is required' });
+    }
+    
+    if (!user || typeof user !== 'string') {
+      throw new HTTPException(400, { message: 'Database user is required' });
+    }
+    
+    if (!password || typeof password !== 'string') {
+      throw new HTTPException(400, { message: 'Database password is required' });
+    }
+    
+    return value;
+  }),
+  async (c) => {
+    try {
+      const { host, port, database, user, password, ssl } = await c.req.json();
+      
+      // Create temporary ConnectionConfig for testing
+      const testConfig: ConnectionConfig = {
+        id: `test_${Date.now()}`,
+        name: `Test connection to ${host}:${port}/${database}`,
+        host,
+        port,
+        database,
+        user,
+        password,
+        ssl: ssl || false,
+        createdAt: new Date(),
+        lastUsed: new Date()
+      };
+      
+      // Test the connection using query execution service
+      const testResult = await queryExecutionService.testConnection(testConfig);
+      
+      if (testResult.success) {
+        return c.json({
+          success: true,
+          message: 'Connection successful',
+          serverInfo: testResult.serverInfo
+        });
+      } else {
+        return c.json({
+          success: false,
+          message: testResult.error || 'Connection failed',
+          error: testResult.error
+        }, 400);
+      }
+    } catch (error) {
+      console.error('Connection test error:', error);
+      return c.json({
+        success: false,
+        message: 'Connection test failed',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
+    }
+  }
+);
+
 // Query execution endpoint
 app.post('/api/query/execute', 
   queryRateLimit,

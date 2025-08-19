@@ -4,8 +4,8 @@
  */
 
 :root {
-  /* Light theme icon colors */
-  --vsc-icon-foreground: #424242;
+  /* Light theme icon colors - darker for better visibility */
+  --vsc-icon-foreground: #2c2c2c;
   --vsc-icon-foreground-hover: #000000;
   --vsc-icon-foreground-disabled: #cccccc;
   --vsc-icon-button-background-hover: rgba(0, 0, 0, 0.1);

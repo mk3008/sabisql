@@ -147,8 +147,10 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
           className="sql-editor-toolbar"
           style={{
             display: 'flex',
-            gap: '8px',
-            padding: '8px',
+            alignItems: 'center',
+            gap: '4px', // Reasonable gap
+            padding: '4px 6px', // Reasonable padding
+            margin: 0,
             backgroundColor: theme.colors.surface,
             borderBottom: `1px solid ${theme.colors.border}`,
             borderRadius: '4px 4px 0 0'
@@ -163,21 +165,22 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '4px',
-                padding: '6px 12px',
-                borderRadius: '4px',
+                gap: '4px', // Reasonable gap between icon and text
+                padding: '4px 6px', // Reasonable padding
+                margin: 0,
+                borderRadius: '3px',
                 backgroundColor: theme.colors.background,
                 color: theme.colors.text,
                 border: `1px solid ${theme.colors.border}`,
                 cursor: action.disabled ? 'not-allowed' : 'pointer',
                 opacity: action.disabled ? 0.5 : 1,
-                fontSize: '12px',
+                fontSize: '12px', // Readable text size
                 fontWeight: 'medium'
               }}
             >
               <VscIcon 
                 name={action.iconName} 
-                size={16} 
+                size={14} // Reasonable icon size
                 className="vsc-icon"
               />
               <span>{action.label}</span>
@@ -190,13 +193,13 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 marginLeft: 'auto',
-                padding: '6px 8px',
-                fontSize: '12px',
+                padding: '4px 6px', // Reasonable padding
+                fontSize: '11px', // Readable text size
                 color: theme.colors.warning,
                 fontWeight: 'medium'
               }}
             >
-              <VscIcon name="warning" size={12} className="vsc-icon--warning" style={{ marginRight: '4px' }} />
+              <VscIcon name="warning" size={12} className="vsc-icon--warning" style={{ marginRight: '2px' }} />
               Unsaved changes
             </div>
           )}

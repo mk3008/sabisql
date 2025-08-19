@@ -12,7 +12,7 @@ import {
   VscFile, VscSave, VscNewFile, VscRefresh, VscFolder, VscFolderOpened,
   
   // Editor Action Icons  
-  VscPlay, VscDebugStart, VscSearch, VscSettings, VscCode,
+  VscPlay, VscDebugStart, VscSearch, VscSettings, VscCode, VscEdit,
   
   // Navigation Icons
   VscChevronRight, VscChevronDown, VscChevronLeft, VscChevronUp,
@@ -51,6 +51,7 @@ const ICON_MAP = {
   'search': VscSearch,
   'settings': VscSettings,
   'code': VscCode,
+  'edit': VscEdit,
   
   // Navigation
   'chevron-right': VscChevronRight,

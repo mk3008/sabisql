@@ -124,12 +124,12 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
-      padding: theme.spacing.md,
+      padding: '0.5rem', // Smaller padding
       borderBottom: `1px solid ${theme.colors.border}`,
       backgroundColor: theme.colors.surface
     },
     title: {
-      fontSize: theme.typography.fontSize.lg,
+      fontSize: '0.85em', // Same size as Servers title
       fontWeight: theme.typography.fontWeight.semibold,
       color: theme.colors.text,
       margin: 0
