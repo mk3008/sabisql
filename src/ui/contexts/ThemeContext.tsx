@@ -112,23 +112,23 @@ const lightTheme: Theme = {
   }
 };
 
-// Dark theme configuration
+// Dark theme configuration (VSCode-inspired)
 const darkTheme: Theme = {
   ...lightTheme,
   mode: 'dark',
   colors: {
-    primary: '#3b82f6',
-    secondary: '#94a3b8',
-    background: '#0f172a',
-    surface: '#1e293b',
-    text: '#f1f5f9',
-    textSecondary: '#94a3b8',
-    border: '#334155',
-    accent: '#60a5fa',
-    error: '#ef4444',
-    warning: '#f59e0b',
-    success: '#22c55e',
-    info: '#38bdf8'
+    primary: '#0078d4',
+    secondary: '#cccccc',
+    background: '#1f1f1f',
+    surface: '#181818',
+    text: '#cccccc',
+    textSecondary: '#9d9d9d',
+    border: '#2b2b2b',
+    accent: '#4daafc',
+    error: '#f85149',
+    warning: '#d7ba7d',
+    success: '#2ea043',
+    info: '#0078d4'
   }
 };
 

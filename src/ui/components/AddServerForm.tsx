@@ -320,17 +320,19 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
       minHeight: '2.2em' // Responsive height
     },
     testButton: {
-      backgroundColor: theme.colors.info,
-      color: '#ffffff'
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.text,
+      border: `1px solid ${theme.colors.border}`
     },
     saveButton: {
-      backgroundColor: theme.colors.success,
+      backgroundColor: theme.colors.primary,
       color: '#ffffff',
       opacity: isTestPassed ? 1 : 0.5
     },
     cancelButton: {
-      backgroundColor: theme.colors.textSecondary,
-      color: '#ffffff'
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.text,
+      border: `1px solid ${theme.colors.border}`
     }
   };
 
