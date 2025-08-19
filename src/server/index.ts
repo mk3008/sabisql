@@ -428,11 +428,46 @@ app.post('/api/sql-parser/format',
 // SQL file operations endpoints
 app.get('/api/sql-files', async (c) => {
   try {
-    // For now, return empty array - would need proper repository integration
-    return c.json({ files: [] });
+    const fs = await import('fs/promises');
+    const path = await import('path');
+    
+    // Create workspace directory if it doesn't exist
+    const workspaceDir = path.join(process.cwd(), 'workspace');
+    try {
+      await fs.mkdir(workspaceDir, { recursive: true });
+    } catch (error) {
+      // Directory might already exist, ignore
+    }
+    
+    // Read SQL files from workspace directory
+    const files = await fs.readdir(workspaceDir);
+    const sqlFiles = files.filter(file => file.endsWith('.sql'));
+    
+    const fileDetails = await Promise.all(
+      sqlFiles.map(async (file) => {
+        const filePath = path.join(workspaceDir, file);
+        const stats = await fs.stat(filePath);
+        
+        return {
+          name: file,
+          path: filePath,
+          lastModified: stats.mtime.toISOString(),
+          size: stats.size
+        };
+      })
+    );
+    
+    return c.json({ 
+      success: true,
+      files: fileDetails.sort((a, b) => a.name.localeCompare(b.name))
+    });
   } catch (error) {
     console.error('Failed to list SQL files:', error);
-    throw new HTTPException(500, { message: 'Failed to retrieve SQL files' });
+    return c.json({
+      success: false,
+      message: 'Failed to retrieve SQL files',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    }, 500);
   }
 });
 
@@ -444,7 +479,7 @@ app.post('/api/sql-files',
       throw new HTTPException(400, { message: 'File name is required' });
     }
     
-    if (!content || typeof content !== 'string') {
+    if (content === undefined || typeof content !== 'string') {
       throw new HTTPException(400, { message: 'File content is required' });
     }
     
@@ -455,15 +490,150 @@ app.post('/api/sql-files',
   }),
   async (c) => {
     try {
-      // For now, return success - would need proper repository integration
-      return c.json({ message: 'File saved successfully' }, 201);
+      const { name, content } = c.req.valid('json');
+      const fs = await import('fs/promises');
+      const path = await import('path');
+      
+      // Create workspace directory if it doesn't exist
+      const workspaceDir = path.join(process.cwd(), 'workspace');
+      await fs.mkdir(workspaceDir, { recursive: true });
+      
+      // Ensure filename ends with .sql
+      const filename = name.endsWith('.sql') ? name : `${name}.sql`;
+      const filePath = path.join(workspaceDir, filename);
+      
+      // Write file to workspace
+      await fs.writeFile(filePath, content, 'utf8');
+      
+      return c.json({ 
+        success: true,
+        message: 'File saved successfully',
+        filename,
+        path: filePath
+      }, 201);
       
     } catch (error) {
       console.error('Failed to save SQL file:', error);
-      throw new HTTPException(500, { message: 'Failed to save SQL file' });
+      return c.json({
+        success: false,
+        message: 'Failed to save SQL file',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
     }
   }
 );
+
+// File rename endpoint
+app.put('/api/sql-files/:filename',
+  validator('json', (value) => {
+    const { newName } = value;
+    
+    if (!newName || typeof newName !== 'string' || newName.trim().length === 0) {
+      throw new HTTPException(400, { message: 'New file name is required' });
+    }
+    
+    return { 
+      newName: newName.trim()
+    };
+  }),
+  async (c) => {
+    try {
+      const oldFilename = c.req.param('filename');
+      const { newName } = c.req.valid('json');
+      const fs = await import('fs/promises');
+      const path = await import('path');
+      
+      const workspaceDir = path.join(process.cwd(), 'workspace');
+      
+      // Ensure new filename ends with .sql
+      const newFilename = newName.endsWith('.sql') ? newName : `${newName}.sql`;
+      
+      const oldPath = path.join(workspaceDir, oldFilename);
+      const newPath = path.join(workspaceDir, newFilename);
+      
+      // Check if old file exists
+      try {
+        await fs.access(oldPath);
+      } catch {
+        throw new HTTPException(404, { message: 'File not found' });
+      }
+      
+      // Check if new filename already exists
+      try {
+        await fs.access(newPath);
+        throw new HTTPException(409, { message: 'File with new name already exists' });
+      } catch (error: any) {
+        if (error.code !== 'ENOENT') {
+          throw error;
+        }
+      }
+      
+      // Rename file
+      await fs.rename(oldPath, newPath);
+      
+      return c.json({ 
+        success: true,
+        message: 'File renamed successfully',
+        oldName: oldFilename,
+        newName: newFilename
+      });
+      
+    } catch (error) {
+      console.error('Failed to rename SQL file:', error);
+      
+      if (error instanceof HTTPException) {
+        throw error;
+      }
+      
+      return c.json({
+        success: false,
+        message: 'Failed to rename SQL file',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
+    }
+  }
+);
+
+// File delete endpoint
+app.delete('/api/sql-files/:filename', async (c) => {
+  try {
+    const filename = c.req.param('filename');
+    const fs = await import('fs/promises');
+    const path = await import('path');
+    
+    const workspaceDir = path.join(process.cwd(), 'workspace');
+    const filePath = path.join(workspaceDir, filename);
+    
+    // Check if file exists
+    try {
+      await fs.access(filePath);
+    } catch {
+      throw new HTTPException(404, { message: 'File not found' });
+    }
+    
+    // Delete file
+    await fs.unlink(filePath);
+    
+    return c.json({ 
+      success: true,
+      message: 'File deleted successfully',
+      filename
+    });
+    
+  } catch (error) {
+    console.error('Failed to delete SQL file:', error);
+    
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
+    return c.json({
+      success: false,
+      message: 'Failed to delete SQL file',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    }, 500);
+  }
+});
 
 // Error handler
 app.onError((err, c) => {

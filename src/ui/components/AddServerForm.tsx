@@ -341,8 +341,7 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
       <div style={modalStyles.modal}>
         {/* Header */}
         <div style={modalStyles.header}>
-          <h2 style={modalStyles.title}>
-            <VscIcon name={isEditMode ? "edit" : "add"} size={20} style={{ marginRight: '8px' }} />
+          <h2 style={modalStyles.title}>            
             {isEditMode ? "Edit Server" : "Add Server"}
           </h2>
           <button style={modalStyles.closeButton} onClick={handleCancel}>

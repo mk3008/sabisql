@@ -8,7 +8,7 @@ import { VscIcon } from './icons/VscIcon';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { SqlEditor } from './SqlEditor';
 import { QueryResults } from './QueryResults';
-import { ServersList } from './ServersList';
+import { Sidebar } from './Sidebar';
 import { QueryHistoryPanel } from './QueryHistoryPanel';
 import { PanelManager } from './PanelManager';
 import { ThemeToggle } from './ThemeToggle';
@@ -380,7 +380,7 @@ const AppContent: React.FC = () => {
       <div style={appStyles.content}>
         <PanelManager
           leftPanel={
-            <ServersList
+            <Sidebar
               onConnect={handleConnect}
               onDisconnect={handleDisconnect}
               currentConnection={appState.connectionConfig}

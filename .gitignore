@@ -113,6 +113,7 @@ dist
 # Workspace directories - runtime generated content
 zosql/workspace/
 zosql/resources/cache/
+workspace/
 
 # Serverless directories
 .serverless/

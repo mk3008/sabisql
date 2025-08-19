@@ -12,17 +12,19 @@ import { AddServerForm } from './AddServerForm';
 import { ContextMenu, ContextMenuItem } from './ContextMenu';
 
 export interface ServersListProps {
-  readonly onConnect: (config: ConnectionConfig) => Promise<void>;
-  readonly onDisconnect: () => void;
-  readonly currentConnection: ConnectionConfig | null;
-  readonly isConnected: boolean;
+  readonly onConnect?: (config: ConnectionConfig) => Promise<void>;
+  readonly onDisconnect?: () => void;
+  readonly currentConnection?: ConnectionConfig | null;
+  readonly isConnected?: boolean;
+  readonly showAddButton?: boolean;
 }
 
 export const ServersList: React.FC<ServersListProps> = ({
   onConnect,
   onDisconnect,
   currentConnection,
-  isConnected
+  isConnected,
+  showAddButton = true
 }) => {
   const { theme } = useTheme();
   const [servers, setServers] = useState<ConnectionSummary[]>([]);
@@ -74,7 +76,7 @@ export const ServersList: React.FC<ServersListProps> = ({
       const result = await response.json();
       
       if (result.success && result.connection) {
-        await onConnect(result.connection);
+        await onConnect?.(result.connection);
       } else {
         throw new Error(result.error || 'Failed to get connection details');
       }
@@ -111,7 +113,7 @@ export const ServersList: React.FC<ServersListProps> = ({
           const result = await response.json();
           
           if (result.success && result.connection) {
-            await onConnect(result.connection);
+            await onConnect?.(result.connection);
           } else {
             throw new Error(result.error || 'Failed to get connection details');
           }
@@ -121,7 +123,7 @@ export const ServersList: React.FC<ServersListProps> = ({
         break;
         
       case 'disconnect':
-        onDisconnect();
+        onDisconnect?.();
         break;
         
       case 'edit':
@@ -167,7 +169,7 @@ export const ServersList: React.FC<ServersListProps> = ({
         id: 'connect',
         label: 'Connect',
         icon: 'connect' as const,
-        disabled: isCurrentlyConnected
+        disabled: !!isCurrentlyConnected
       },
       {
         id: 'disconnect',
@@ -185,10 +187,8 @@ export const ServersList: React.FC<ServersListProps> = ({
 
   const sidebarStyles = {
     container: {
-      width: '280px',
-      height: '100vh',
+      height: '100%',
       backgroundColor: theme.colors.surface,
-      borderRight: `1px solid ${theme.colors.border}`,
       display: 'flex',
       flexDirection: 'column' as const,
       overflow: 'hidden'
@@ -287,11 +287,6 @@ export const ServersList: React.FC<ServersListProps> = ({
 
   return (
     <div style={sidebarStyles.container}>
-      {/* Header */}
-      <div style={sidebarStyles.header}>
-        <VscIcon name="database" size={20} className="vsc-icon" />
-        <h2 style={sidebarStyles.title}>Servers</h2>
-      </div>
 
       {/* Error Display */}
       {error && (
@@ -376,20 +371,22 @@ export const ServersList: React.FC<ServersListProps> = ({
       </div>
 
       {/* Add Server Button */}
-      <button
-        style={sidebarStyles.addButton}
-        onClick={() => setShowAddForm(true)}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = theme.colors.accent + '10';
-          e.currentTarget.style.color = theme.colors.text;
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = theme.colors.background;
-          e.currentTarget.style.color = theme.colors.textSecondary;
-        }}
-      >
-        Add Server
-      </button>
+      {showAddButton && (
+        <button
+          style={sidebarStyles.addButton}
+          onClick={() => setShowAddForm(true)}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = theme.colors.accent + '10';
+            e.currentTarget.style.color = theme.colors.text;
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = theme.colors.background;
+            e.currentTarget.style.color = theme.colors.textSecondary;
+          }}
+        >
+          Add Server
+        </button>
+      )}
 
       {/* Add Server Form Modal */}
       <AddServerForm

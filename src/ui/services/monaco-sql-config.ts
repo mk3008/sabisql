@@ -251,6 +251,12 @@ const createSqlCompletionProvider = (): monaco.languages.CompletionItemProvider 
 
 // Configure Monaco Editor for SQL
 export const configureMonacoSqlLanguage = async (): Promise<void> => {
+  // Register SQL language if not already registered
+  const languages = monaco.languages.getLanguages();
+  if (!languages.some(lang => lang.id === 'sql')) {
+    monaco.languages.register({ id: 'sql' });
+  }
+
   // Register language configuration
   monaco.languages.setLanguageConfiguration('sql', SQL_LANGUAGE_CONFIG);
 
