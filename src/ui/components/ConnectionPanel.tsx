@@ -6,6 +6,8 @@
 import React, { useState, useCallback } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { ConnectionConfig } from '@core/entities/connection';
+import { VscIcon } from './icons/VscIcon';
+import './icons/VscIcon.css';
 
 export interface ConnectionPanelProps {
   readonly connectionConfig: ConnectionConfig | null;
@@ -199,7 +201,10 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   return (
     <div style={panelStyles.container}>
       <div style={panelStyles.header}>
-        <h2 style={panelStyles.title}>PostgreSQL Connection</h2>
+        <h2 style={panelStyles.title}>
+          <VscIcon name="database" size={24} className="vsc-icon" style={{ marginRight: '8px' }} />
+          PostgreSQL Connection
+        </h2>
       </div>
 
       <div style={panelStyles.content}>
@@ -210,7 +215,8 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
         }}>
           {isConnected ? (
             <>
-              ✅ Connected
+              <VscIcon name="check" size={16} className="vsc-icon--success" style={{ marginRight: '4px' }} />
+              Connected
               {connectionConfig && (
                 <div style={{ fontSize: theme.typography.fontSize.xs, marginTop: theme.spacing.xs }}>
                   {connectionConfig.database}@{connectionConfig.host}:{connectionConfig.port}
@@ -218,7 +224,10 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               )}
             </>
           ) : (
-            '⚪ Disconnected'
+            <>
+              <VscIcon name="close" size={16} className="vsc-icon" style={{ marginRight: '4px' }} />
+              Disconnected
+            </>
           )}
         </div>
 
@@ -315,11 +324,25 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               type="submit"
               style={{
                 ...panelStyles.button,
-                ...(isConnecting ? panelStyles.disabledButton : panelStyles.connectButton)
+                ...(isConnecting ? panelStyles.disabledButton : panelStyles.connectButton),
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: theme.spacing.sm
               }}
               disabled={isConnecting}
             >
-              {isConnecting ? '⏳ Connecting...' : '🔌 Connect'}
+              {isConnecting ? (
+                <>
+                  <VscIcon name="loading" size={16} className="vsc-icon--loading" />
+                  Connecting...
+                </>
+              ) : (
+                <>
+                  <VscIcon name="connect" size={16} />
+                  Connect
+                </>
+              )}
             </button>
           </form>
         )}
@@ -332,10 +355,15 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               style={{
                 ...panelStyles.button,
                 ...panelStyles.disconnectButton,
-                width: '100%'
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: theme.spacing.sm
               }}
             >
-              🔌 Disconnect
+              <VscIcon name="disconnect" size={16} />
+              Disconnect
             </button>
           </div>
         )}
@@ -353,9 +381,13 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               fontSize: theme.typography.fontSize.sm,
               fontWeight: theme.typography.fontWeight.semibold,
               color: theme.colors.info,
-              margin: `0 0 ${theme.spacing.sm} 0`
+              margin: `0 0 ${theme.spacing.sm} 0`,
+              display: 'flex',
+              alignItems: 'center',
+              gap: theme.spacing.sm
             }}>
-              💡 Connection Tips
+              <VscIcon name="info" size={16} className="vsc-icon--info" />
+              Connection Tips
             </h3>
             <ul style={{
               fontSize: theme.typography.fontSize.xs,

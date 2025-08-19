@@ -5,14 +5,30 @@
 
 import React from 'react';
 import { useTheme, ThemeMode } from '../contexts/ThemeContext';
+import { VscIcon, IconName } from './icons/VscIcon';
+import './icons/VscIcon.css';
+
+// Helper function to get appropriate icon for theme mode
+const getThemeIcon = (mode: ThemeMode): IconName => {
+  switch (mode) {
+    case 'light':
+      return 'settings'; // Could also use a sun icon if available
+    case 'dark':
+      return 'settings'; // Could also use a moon icon if available
+    case 'auto':
+      return 'sync'; // Indicates automatic detection
+    default:
+      return 'settings';
+  }
+};
 
 export const ThemeToggle: React.FC = () => {
   const { theme, themeMode, setThemeMode } = useTheme();
 
-  const themeOptions: Array<{ mode: ThemeMode; label: string; icon: string }> = [
-    { mode: 'light', label: 'Light', icon: '☀️' },
-    { mode: 'dark', label: 'Dark', icon: '🌙' },
-    { mode: 'high-contrast', label: 'High Contrast', icon: '🔘' }
+  const themeOptions: Array<{ mode: ThemeMode; label: string; iconName: 'settings' | 'settings' | 'settings' }> = [
+    { mode: 'light', label: 'Light', iconName: 'settings' },
+    { mode: 'dark', label: 'Dark', iconName: 'settings' },
+    { mode: 'auto', label: 'Auto', iconName: 'settings' }
   ];
 
   const currentOption = themeOptions.find(option => option.mode === themeMode)!;
@@ -109,14 +125,17 @@ export const ThemeToggle: React.FC = () => {
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
-        <span>{currentOption.icon}</span>
+        <VscIcon 
+          name={getThemeIcon(themeMode)} 
+          size={16} 
+          className="vsc-icon" 
+        />
         <span>{currentOption.label}</span>
-        <span style={{ 
-          transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-          transition: 'transform 0.2s ease'
-        }}>
-          ▼
-        </span>
+        <VscIcon 
+          name={isOpen ? 'chevron-up' : 'chevron-down'} 
+          size={12} 
+          className="vsc-icon" 
+        />
       </button>
 
       {isOpen && (
@@ -140,10 +159,19 @@ export const ThemeToggle: React.FC = () => {
                 }
               }}
             >
-              <span>{option.icon}</span>
+              <VscIcon 
+                name={getThemeIcon(option.mode)} 
+                size={16} 
+                className="vsc-icon" 
+              />
               <span>{option.label}</span>
               {option.mode === themeMode && (
-                <span style={{ marginLeft: 'auto' }}>✓</span>
+                <VscIcon 
+                  name="check" 
+                  size={14} 
+                  className="vsc-icon--success" 
+                  style={{ marginLeft: 'auto' }} 
+                />
               )}
             </button>
           ))}

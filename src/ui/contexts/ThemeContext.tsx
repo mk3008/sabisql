@@ -5,7 +5,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
-export type ThemeMode = 'light' | 'dark' | 'high-contrast';
+export type ThemeMode = 'light' | 'dark' | 'auto';
 
 export interface ThemeColors {
   readonly primary: string;
@@ -132,30 +132,11 @@ const darkTheme: Theme = {
   }
 };
 
-// High contrast theme configuration
-const highContrastTheme: Theme = {
-  ...lightTheme,
-  mode: 'high-contrast',
-  colors: {
-    primary: '#000000',
-    secondary: '#666666',
-    background: '#ffffff',
-    surface: '#f0f0f0',
-    text: '#000000',
-    textSecondary: '#666666',
-    border: '#000000',
-    accent: '#0000ff',
-    error: '#cc0000',
-    warning: '#ff6600',
-    success: '#006600',
-    info: '#0066cc'
-  }
-};
 
 const themes: Record<ThemeMode, Theme> = {
   light: lightTheme,
   dark: darkTheme,
-  'high-contrast': highContrastTheme
+  auto: lightTheme // auto will be resolved to light/dark based on system preference
 };
 
 export interface ThemeContextValue {
@@ -183,14 +164,25 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
     if (persistTheme && typeof localStorage !== 'undefined') {
       const stored = localStorage.getItem(THEME_STORAGE_KEY);
-      if (stored && (stored === 'light' || stored === 'dark' || stored === 'high-contrast')) {
+      if (stored && (stored === 'light' || stored === 'dark' || stored === 'auto')) {
         return stored as ThemeMode;
       }
     }
     return defaultTheme;
   });
 
-  const theme = themes[themeMode];
+  // Resolve actual theme based on system preference for 'auto' mode
+  const resolvedThemeMode = React.useMemo(() => {
+    if (themeMode === 'auto') {
+      if (typeof window !== 'undefined' && window.matchMedia) {
+        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      return 'light';
+    }
+    return themeMode;
+  }, [themeMode]);
+
+  const theme = themes[resolvedThemeMode];
 
   const setThemeMode = React.useCallback((mode: ThemeMode) => {
     setThemeModeState(mode);
@@ -201,7 +193,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   }, [persistTheme]);
 
   const toggleTheme = React.useCallback(() => {
-    const modes: ThemeMode[] = ['light', 'dark', 'high-contrast'];
+    const modes: ThemeMode[] = ['light', 'dark', 'auto'];
     const currentIndex = modes.indexOf(themeMode);
     const nextIndex = (currentIndex + 1) % modes.length;
     setThemeMode(modes[nextIndex]);
@@ -225,8 +217,8 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     root.style.setProperty('--color-success', theme.colors.success);
     root.style.setProperty('--color-info', theme.colors.info);
     
-    // Set data attribute for CSS targeting
-    root.setAttribute('data-theme', themeMode);
+    // Set data attribute for CSS targeting (use resolved theme for actual styling)
+    root.setAttribute('data-theme', resolvedThemeMode);
     
     return () => {
       // Cleanup is not necessary for CSS custom properties

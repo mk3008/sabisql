@@ -1,0 +1,171 @@
+/**
+ * VSCode Icon Styles with Light/Dark Theme Support
+ * Follows VSCode color variables and theming patterns
+ */
+
+:root {
+  /* Light theme icon colors */
+  --vsc-icon-foreground: #424242;
+  --vsc-icon-foreground-hover: #000000;
+  --vsc-icon-foreground-disabled: #cccccc;
+  --vsc-icon-button-background-hover: rgba(0, 0, 0, 0.1);
+  --vsc-icon-button-border-radius: 3px;
+}
+
+[data-theme="dark"] {
+  /* Dark theme icon colors */
+  --vsc-icon-foreground: #cccccc;
+  --vsc-icon-foreground-hover: #ffffff;
+  --vsc-icon-foreground-disabled: #6d6d6d;
+  --vsc-icon-button-background-hover: rgba(255, 255, 255, 0.1);
+}
+
+/* Base icon styles */
+.vsc-icon {
+  color: var(--vsc-icon-foreground);
+  transition: color 0.2s ease, opacity 0.2s ease;
+  vertical-align: middle;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Clickable icon styles */
+.vsc-icon--clickable {
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.1s ease;
+}
+
+.vsc-icon--clickable:hover {
+  color: var(--vsc-icon-foreground-hover);
+  transform: scale(1.1);
+}
+
+.vsc-icon--clickable:active {
+  transform: scale(0.95);
+}
+
+/* Icon button component */
+.vsc-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--vsc-icon-button-border-radius);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  outline: none;
+  position: relative;
+}
+
+.vsc-icon-button:hover {
+  background-color: var(--vsc-icon-button-background-hover);
+}
+
+.vsc-icon-button:focus {
+  outline: 1px solid var(--vsc-icon-foreground);
+  outline-offset: 1px;
+}
+
+.vsc-icon-button--disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.vsc-icon-button--disabled .vsc-icon {
+  color: var(--vsc-icon-foreground-disabled);
+  opacity: 0.5;
+}
+
+/* Size variants */
+.vsc-icon--small {
+  font-size: 12px;
+}
+
+.vsc-icon--medium {
+  font-size: 16px;
+}
+
+.vsc-icon--large {
+  font-size: 20px;
+}
+
+.vsc-icon--xlarge {
+  font-size: 24px;
+}
+
+/* Context-specific icon colors */
+.vsc-icon--success {
+  color: #22863a;
+}
+
+[data-theme="dark"] .vsc-icon--success {
+  color: #28a745;
+}
+
+.vsc-icon--error {
+  color: #d73a49;
+}
+
+[data-theme="dark"] .vsc-icon--error {
+  color: #f85149;
+}
+
+.vsc-icon--warning {
+  color: #e36209;
+}
+
+[data-theme="dark"] .vsc-icon--warning {
+  color: #ffab40;
+}
+
+.vsc-icon--info {
+  color: #0366d6;
+}
+
+[data-theme="dark"] .vsc-icon--info {
+  color: #58a6ff;
+}
+
+/* Special states */
+.vsc-icon--loading {
+  animation: vsc-icon-spin 1s linear infinite;
+}
+
+@keyframes vsc-icon-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Icon groups and toolbars */
+.vsc-icon-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vsc-icon-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+}
+
+.vsc-icon-toolbar .vsc-icon-button {
+  padding: 2px;
+}
+
+/* Responsive sizing */
+@media (max-width: 768px) {
+  .vsc-icon-button {
+    padding: 6px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+}

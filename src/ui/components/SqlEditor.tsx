@@ -5,6 +5,9 @@
 
 import React, { useState, useCallback, useRef } from 'react';
 import { MonacoEditor, MonacoEditorHandle } from './MonacoEditor';
+import { useTheme } from '../contexts/ThemeContext';
+import { VscIcon, IconName } from './icons/VscIcon';
+import './icons/VscIcon.css';
 
 export interface SqlEditorProps {
   readonly initialValue?: string;
@@ -23,7 +26,7 @@ export interface SqlEditorProps {
 interface EditorAction {
   readonly id: string;
   readonly label: string;
-  readonly icon: string;
+  readonly iconName: IconName;
   readonly shortcut: string;
   readonly disabled?: boolean;
 }
@@ -34,13 +37,14 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   onFormatQuery,
   onSaveFile,
   isExecuting = false,
-  theme = 'light',
+  // theme will be determined by useTheme hook
   readOnly = false,
   showToolbar = true,
   showLineNumbers = true,
   fontSize = 14,
   height = 400
 }) => {
+  const { theme } = useTheme();
   const [sqlContent, setSqlContent] = useState(initialValue);
   const [isFormatting, setIsFormatting] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -100,21 +104,21 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
     {
       id: 'execute',
       label: 'Execute',
-      icon: '▶',
+      iconName: 'play',
       shortcut: 'Ctrl+Enter',
       disabled: isExecuting || !onExecuteQuery
     },
     {
       id: 'format',
       label: 'Format',
-      icon: '⚡',
+      iconName: 'code',
       shortcut: 'Ctrl+Shift+F',
       disabled: isFormatting || !onFormatQuery
     },
     {
       id: 'save',
       label: 'Save',
-      icon: '💾',
+      iconName: 'save',
       shortcut: 'Ctrl+S',
       disabled: !hasUnsavedChanges || !onSaveFile
     }
@@ -145,8 +149,8 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             display: 'flex',
             gap: '8px',
             padding: '8px',
-            backgroundColor: theme === 'dark' ? '#1e1e1e' : '#f8f9fa',
-            borderBottom: `1px solid ${theme === 'dark' ? '#333' : '#e1e5e9'}`,
+            backgroundColor: theme.colors.surface,
+            borderBottom: `1px solid ${theme.colors.border}`,
             borderRadius: '4px 4px 0 0'
           }}
         >
@@ -161,17 +165,21 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
                 alignItems: 'center',
                 gap: '4px',
                 padding: '6px 12px',
-                border: 'none',
                 borderRadius: '4px',
-                backgroundColor: theme === 'dark' ? '#333' : '#fff',
-                color: theme === 'dark' ? '#fff' : '#333',
+                backgroundColor: theme.colors.background,
+                color: theme.colors.text,
+                border: `1px solid ${theme.colors.border}`,
                 cursor: action.disabled ? 'not-allowed' : 'pointer',
                 opacity: action.disabled ? 0.5 : 1,
                 fontSize: '12px',
                 fontWeight: 'medium'
               }}
             >
-              <span>{action.icon}</span>
+              <VscIcon 
+                name={action.iconName} 
+                size={16} 
+                className="vsc-icon"
+              />
               <span>{action.label}</span>
             </button>
           ))}
@@ -184,11 +192,12 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
                 marginLeft: 'auto',
                 padding: '6px 8px',
                 fontSize: '12px',
-                color: theme === 'dark' ? '#ffa500' : '#d97706',
+                color: theme.colors.warning,
                 fontWeight: 'medium'
               }}
             >
-              ● Unsaved changes
+              <VscIcon name="warning" size={12} className="vsc-icon--warning" style={{ marginRight: '4px' }} />
+              Unsaved changes
             </div>
           )}
         </div>
@@ -200,7 +209,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
           value={sqlContent}
           onChange={handleContentChange}
           onExecute={handleExecute}
-          theme={theme}
+          theme={theme.mode === 'dark' ? 'dark' : 'light'}
           readOnly={readOnly}
           height={height - (showToolbar ? 40 : 0)}
           fontSize={fontSize}
@@ -225,10 +234,11 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             justifyContent: 'center',
             fontSize: '14px',
             fontWeight: 'medium',
-            color: theme === 'dark' ? '#fff' : '#333'
+            color: theme.colors.text
           }}
         >
-          ⏳ Executing query...
+          <VscIcon name="loading" size={16} className="vsc-icon--loading" style={{ marginRight: '8px' }} />
+          Executing query...
         </div>
       )}
     </div>
