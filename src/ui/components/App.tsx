@@ -6,14 +6,16 @@
 import React, { useState, useCallback } from 'react';
 import { VscIcon } from './icons/VscIcon';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
-import { SqlEditor } from './SqlEditor';
-import { QueryResults } from './QueryResults';
+import { TabControlPanel } from './TabControlPanel';
+import type { TabControlPanelProps } from './TabControlPanel';
 import { Sidebar } from './Sidebar';
 import { QueryHistoryPanel } from './QueryHistoryPanel';
 import { PanelManager } from './PanelManager';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConnectionConfig } from '@core/entities/connection';
+
+type QueryResult = NonNullable<TabControlPanelProps['queryResults']>;
 
 interface QueryHistoryItem {
   readonly id: string;
@@ -29,7 +31,7 @@ interface AppState {
   readonly connectionConfig: ConnectionConfig | null;
   readonly isConnected: boolean;
   readonly currentSql: string;
-  readonly queryResults: any;
+  readonly queryResults: unknown;
   readonly isExecuting: boolean;
   readonly error: string | null;
   readonly queryHistory: readonly QueryHistoryItem[];
@@ -39,6 +41,7 @@ const AppContent: React.FC = () => {
   const { theme } = useTheme();
   const [leftPanelVisible, setLeftPanelVisible] = useState(true);
   const [rightPanelVisible, setRightPanelVisible] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
   
   const [appState, setAppState] = useState<AppState>({
     connectionConfig: null,
@@ -209,6 +212,54 @@ const AppContent: React.FC = () => {
   // Clear query history
   const handleClearHistory = useCallback(() => {
     setAppState(prev => ({ ...prev, queryHistory: [] }));
+  }, []);
+
+  // Handle file selection from sidebar
+  const handleFileSelect = useCallback((file: { path: string }) => {
+    setSelectedFile(file.path);
+  }, []);
+
+  // Load file content
+  const handleFileContentLoad = useCallback(async (filePath: string): Promise<string> => {
+    try {
+      const fileName = filePath.split('/').pop() || '';
+      const response = await fetch(`/api/sql-files/${encodeURIComponent(fileName)}`);
+      const result = await response.json();
+      
+      if (result.success) {
+        return result.content || '';
+      } else {
+        throw new Error(result.error || 'Failed to load file');
+      }
+    } catch (error) {
+      console.error('Error loading file:', error);
+      throw error;
+    }
+  }, []);
+
+  // Handle file save
+  const handleFileSave = useCallback(async (filePath: string, content: string) => {
+    try {
+      const fileName = filePath.split('/').pop() || '';
+      const response = await fetch(`/api/sql-files/${encodeURIComponent(fileName)}/content`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          content
+        })
+      });
+      
+      const result = await response.json();
+      
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to save file');
+      }
+    } catch (error) {
+      console.error('Error saving file:', error);
+      throw error;
+    }
   }, []);
 
   // Panel toggle handlers
@@ -385,29 +436,22 @@ const AppContent: React.FC = () => {
               onDisconnect={handleDisconnect}
               currentConnection={appState.connectionConfig}
               isConnected={appState.isConnected}
+              onFileSelect={handleFileSelect}
             />
           }
           centerPanel={
             <div style={appStyles.centerContent}>
               <div style={appStyles.editorResultsContainer}>
-                <div style={{ flex: '1 1 50%', minHeight: 0 }}>
-                  <SqlEditor
-                    initialValue={appState.currentSql}
-                    onExecuteQuery={handleExecuteQuery}
-                    onFormatQuery={handleFormatQuery}
-                    onSaveFile={(content) => console.log('Save file:', content)}
-                    isExecuting={appState.isExecuting}
-                    readOnly={!appState.isConnected}
-                    height={300}
-                  />
-                </div>
-                
-                <div style={{ flex: '1 1 50%', minHeight: 0, borderTop: `1px solid ${theme.colors.border}` }}>
-                  <QueryResults
-                    results={appState.queryResults}
-                    isLoading={appState.isExecuting}
-                  />
-                </div>
+                <TabControlPanel
+                  onExecuteQuery={handleExecuteQuery}
+                  onFormatQuery={handleFormatQuery}
+                  onSaveFile={handleFileSave}
+                  queryResults={appState.queryResults as QueryResult | null}
+                  isExecuting={appState.isExecuting}
+                  readOnly={!appState.isConnected}
+                  selectedFile={selectedFile}
+                  onFileContentLoad={handleFileContentLoad}
+                />
               </div>
 
               {/* Status bar */}
@@ -419,8 +463,8 @@ const AppContent: React.FC = () => {
                   }
                 </span>
                 <span>
-                  {appState.queryResults?.rowCount !== undefined 
-                    ? `${appState.queryResults.rowCount} rows`
+                  {(appState.queryResults as QueryResult | null)?.rowCount !== undefined 
+                    ? `${(appState.queryResults as QueryResult).rowCount} rows`
                     : ''
                   }
                 </span>

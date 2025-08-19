@@ -8,7 +8,7 @@ import { useTheme } from '../contexts/ThemeContext';
 
 export interface QueryResultsProps {
   readonly results: {
-    readonly rows: readonly Record<string, any>[];
+    readonly rows: readonly Record<string, unknown>[];
     readonly rowCount: number;
     readonly columns: readonly {
       readonly name: string;
@@ -49,7 +49,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
         if (aVal === null) return sortDirection === 'asc' ? -1 : 1;
         if (bVal === null) return sortDirection === 'asc' ? 1 : -1;
         
-        const comparison = aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+        const comparison = (aVal ?? '') < (bVal ?? '') ? -1 : (aVal ?? '') > (bVal ?? '') ? 1 : 0;
         return sortDirection === 'asc' ? comparison : -comparison;
       });
     }
@@ -217,7 +217,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
     }
   };
 
-  const formatCellValue = (value: any): string => {
+  const formatCellValue = (value: unknown): string => {
     if (value === null) return '(null)';
     if (value === undefined) return '(undefined)';
     if (typeof value === 'object') return JSON.stringify(value);

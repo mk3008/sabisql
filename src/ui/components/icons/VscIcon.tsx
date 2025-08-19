@@ -103,7 +103,7 @@ export interface VscIconProps {
   /** Icon name from VSCode icon set */
   name: IconName;
   /** Icon size in pixels */
-  size?: 12 | 14 | 16 | 20 | 24 | 32;
+  size?: 10 | 12 | 14 | 16 | 20 | 24 | 32 | 48;
   /** Additional CSS classes */
   className?: string;
   /** Accessibility label */

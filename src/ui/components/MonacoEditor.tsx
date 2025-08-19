@@ -14,7 +14,7 @@ export interface MonacoEditorProps {
   readonly language?: string;
   readonly theme?: 'light' | 'dark' | 'high-contrast';
   readonly readOnly?: boolean;
-  readonly height?: number;
+  readonly height?: number | string;
   readonly fontSize?: number;
   readonly tabSize?: number;
   readonly wordWrap?: 'on' | 'off' | 'wordWrapColumn' | 'bounded';
@@ -235,7 +235,7 @@ export const MonacoEditor = React.forwardRef<MonacoEditorHandle, MonacoEditorPro
       ref={containerRef}
       style={{
         width: '100%',
-        height: `${height}px`,
+        height: typeof height === 'string' ? height : `${height}px`,
         border: '1px solid #e1e5e9',
         borderRadius: '4px'
       }}

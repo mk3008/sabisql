@@ -505,11 +505,28 @@ app.post('/api/sql-files',
       // Write file to workspace
       await fs.writeFile(filePath, content, 'utf8');
       
+      // Create corresponding JSON metadata file
+      const jsonFileName = filename.replace('.sql', '.json');
+      const jsonFilePath = path.join(workspaceDir, jsonFileName);
+      
+      const metadata = {
+        fileName: filename,
+        createdAt: new Date().toISOString(),
+        lastModified: new Date().toISOString(),
+        version: 1,
+        description: '',
+        tags: [],
+        executionHistory: []
+      };
+      
+      await fs.writeFile(jsonFilePath, JSON.stringify(metadata, null, 2), 'utf-8');
+      
       return c.json({ 
         success: true,
         message: 'File saved successfully',
         filename,
-        path: filePath
+        path: filePath,
+        metadataFile: jsonFileName
       }, 201);
       
     } catch (error) {
@@ -571,11 +588,36 @@ app.put('/api/sql-files/:filename',
       // Rename file
       await fs.rename(oldPath, newPath);
       
+      // Also rename the corresponding JSON metadata file
+      const oldJsonFilename = oldFilename.replace('.sql', '.json');
+      const newJsonFilename = newFilename.replace('.sql', '.json');
+      const oldJsonPath = path.join(workspaceDir, oldJsonFilename);
+      const newJsonPath = path.join(workspaceDir, newJsonFilename);
+      
+      try {
+        await fs.access(oldJsonPath);
+        await fs.rename(oldJsonPath, newJsonPath);
+        
+        // Update the fileName field in the JSON metadata
+        try {
+          const metadata = JSON.parse(await fs.readFile(newJsonPath, 'utf-8'));
+          metadata.fileName = newFilename;
+          metadata.lastModified = new Date().toISOString();
+          await fs.writeFile(newJsonPath, JSON.stringify(metadata, null, 2), 'utf-8');
+        } catch (err) {
+          console.warn('Failed to update metadata fileName:', err);
+        }
+      } catch {
+        // JSON file doesn't exist, that's okay
+      }
+      
       return c.json({ 
         success: true,
         message: 'File renamed successfully',
         oldName: oldFilename,
-        newName: newFilename
+        newName: newFilename,
+        oldMetadata: oldJsonFilename,
+        newMetadata: newJsonFilename
       });
       
     } catch (error) {
@@ -614,10 +656,21 @@ app.delete('/api/sql-files/:filename', async (c) => {
     // Delete file
     await fs.unlink(filePath);
     
+    // Also delete the corresponding JSON metadata file
+    const jsonFilename = filename.replace('.sql', '.json');
+    const jsonFilePath = path.join(workspaceDir, jsonFilename);
+    
+    try {
+      await fs.unlink(jsonFilePath);
+    } catch {
+      // JSON file doesn't exist, that's okay
+    }
+    
     return c.json({ 
       success: true,
       message: 'File deleted successfully',
-      filename
+      filename,
+      deletedMetadata: jsonFilename
     });
     
   } catch (error) {
@@ -634,6 +687,151 @@ app.delete('/api/sql-files/:filename', async (c) => {
     }, 500);
   }
 });
+
+// Get individual SQL file content
+app.get('/api/sql-files/:filename', async (c) => {
+  try {
+    const filename = c.req.param('filename');
+    const fs = await import('fs/promises');
+    const path = await import('path');
+    
+    const workspaceDir = path.join(process.cwd(), 'workspace');
+    const filePath = path.join(workspaceDir, filename);
+    
+    // Check if file exists
+    try {
+      await fs.access(filePath);
+    } catch {
+      throw new HTTPException(404, { message: 'File not found' });
+    }
+    
+    // Read file content
+    const content = await fs.readFile(filePath, 'utf-8');
+    
+    // Ensure corresponding JSON metadata file exists
+    const jsonFileName = filename.replace('.sql', '.json');
+    const jsonFilePath = path.join(workspaceDir, jsonFileName);
+    
+    let metadata;
+    try {
+      const existingJson = await fs.readFile(jsonFilePath, 'utf-8');
+      metadata = JSON.parse(existingJson);
+    } catch {
+      // JSON file doesn't exist, create new one
+      const stats = await fs.stat(filePath);
+      metadata = {
+        fileName: filename,
+        createdAt: stats.birthtime.toISOString(),
+        lastModified: stats.mtime.toISOString(),
+        version: 1,
+        description: '',
+        tags: [],
+        executionHistory: []
+      };
+      await fs.writeFile(jsonFilePath, JSON.stringify(metadata, null, 2), 'utf-8');
+    }
+    
+    return c.json({ 
+      success: true,
+      filename,
+      content,
+      metadata
+    });
+    
+  } catch (error) {
+    console.error('Failed to read SQL file:', error);
+    
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
+    return c.json({
+      success: false,
+      message: 'Failed to read SQL file',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    }, 500);
+  }
+});
+
+// Update SQL file content (for saving from editor)
+app.put('/api/sql-files/:filename/content',
+  validator('json', (value) => {
+    const { content } = value;
+    
+    if (typeof content !== 'string') {
+      throw new HTTPException(400, { message: 'Content must be a string' });
+    }
+    
+    return { content };
+  }),
+  async (c) => {
+    try {
+      const filename = c.req.param('filename');
+      const { content } = c.req.valid('json');
+      const fs = await import('fs/promises');
+      const path = await import('path');
+      
+      const workspaceDir = path.join(process.cwd(), 'workspace');
+      
+      // Ensure workspace directory exists
+      try {
+        await fs.mkdir(workspaceDir, { recursive: true });
+      } catch {
+        // Directory already exists
+      }
+      
+      const filePath = path.join(workspaceDir, filename);
+      
+      // Write file content
+      await fs.writeFile(filePath, content, 'utf-8');
+      
+      // Create/update corresponding JSON metadata file
+      const jsonFileName = filename.replace('.sql', '.json');
+      const jsonFilePath = path.join(workspaceDir, jsonFileName);
+      
+      const metadata = {
+        fileName: filename,
+        createdAt: new Date().toISOString(),
+        lastModified: new Date().toISOString(),
+        version: 1,
+        description: '',
+        tags: [],
+        executionHistory: []
+      };
+      
+      // Only create JSON if it doesn't exist, otherwise update lastModified
+      try {
+        const existingJson = await fs.readFile(jsonFilePath, 'utf-8');
+        const existingMetadata = JSON.parse(existingJson);
+        existingMetadata.lastModified = new Date().toISOString();
+        await fs.writeFile(jsonFilePath, JSON.stringify(existingMetadata, null, 2), 'utf-8');
+      } catch {
+        // JSON file doesn't exist, create new one
+        await fs.writeFile(jsonFilePath, JSON.stringify(metadata, null, 2), 'utf-8');
+      }
+      
+      return c.json({ 
+        success: true,
+        message: 'File saved successfully',
+        filename,
+        metadataFile: jsonFileName
+      });
+      
+    } catch (error) {
+      console.error('Failed to save SQL file:', error);
+      
+      if (error instanceof HTTPException) {
+        throw error;
+      }
+      
+      return c.json({
+        success: false,
+        message: 'Failed to save SQL file',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
+    }
+  }
+);
 
 // Error handler
 app.onError((err, c) => {

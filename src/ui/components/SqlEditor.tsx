@@ -3,7 +3,7 @@
  * Combines Monaco Editor with SQL-specific features
  */
 
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { MonacoEditor, MonacoEditorHandle } from './MonacoEditor';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon, IconName } from './icons/VscIcon';
@@ -11,16 +11,18 @@ import './icons/VscIcon.css';
 
 export interface SqlEditorProps {
   readonly initialValue?: string;
+  readonly value?: string;
+  readonly onChange?: (content: string) => void;
   readonly onExecuteQuery?: (sql: string) => void;
   readonly onFormatQuery?: (sql: string) => Promise<string>;
-  readonly onSaveFile?: (content: string) => void;
+  readonly onSaveFile?: () => void;
   readonly isExecuting?: boolean;
   readonly theme?: 'light' | 'dark' | 'high-contrast';
   readonly readOnly?: boolean;
   readonly showToolbar?: boolean;
   readonly showLineNumbers?: boolean;
   readonly fontSize?: number;
-  readonly height?: number;
+  readonly height?: number | string;
 }
 
 interface EditorAction {
@@ -33,6 +35,8 @@ interface EditorAction {
 
 export const SqlEditor: React.FC<SqlEditorProps> = ({
   initialValue = '',
+  value,
+  onChange,
   onExecuteQuery,
   onFormatQuery,
   onSaveFile,
@@ -45,15 +49,24 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   height = 400
 }) => {
   const { theme } = useTheme();
-  const [sqlContent, setSqlContent] = useState(initialValue);
+  const [sqlContent, setSqlContent] = useState(value ?? initialValue);
   const [isFormatting, setIsFormatting] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const editorRef = useRef<MonacoEditorHandle>(null);
 
+  // Update content when external value changes
+  useEffect(() => {
+    if (value !== undefined && value !== sqlContent) {
+      setSqlContent(value);
+      setHasUnsavedChanges(false);
+    }
+  }, [value, sqlContent]);
+
   const handleContentChange = useCallback((newValue: string) => {
     setSqlContent(newValue);
-    setHasUnsavedChanges(newValue !== initialValue);
-  }, [initialValue]);
+    setHasUnsavedChanges(newValue !== (value ?? initialValue));
+    onChange?.(newValue);
+  }, [initialValue, value, onChange]);
 
   const handleExecute = useCallback((sql: string) => {
     if (onExecuteQuery && !isExecuting) {
@@ -79,7 +92,8 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         } else {
           // Replace entire content
           setSqlContent(formattedSql);
-          setHasUnsavedChanges(formattedSql !== initialValue);
+          setHasUnsavedChanges(formattedSql !== (value ?? initialValue));
+          onChange?.(formattedSql);
         }
       }
     } catch (error) {
@@ -87,14 +101,14 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
     } finally {
       setIsFormatting(false);
     }
-  }, [onFormatQuery, sqlContent, initialValue, isFormatting]);
+  }, [onFormatQuery, sqlContent, initialValue, value, onChange, isFormatting]);
 
   const handleSave = useCallback(() => {
     if (onSaveFile && hasUnsavedChanges) {
-      onSaveFile(sqlContent);
+      onSaveFile();
       setHasUnsavedChanges(false);
     }
-  }, [onSaveFile, sqlContent, hasUnsavedChanges]);
+  }, [onSaveFile, hasUnsavedChanges]);
 
   const handleFocus = useCallback(() => {
     editorRef.current?.focusEditor();
@@ -214,7 +228,11 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
           onExecute={handleExecute}
           theme={theme.mode === 'dark' ? 'dark' : 'light'}
           readOnly={readOnly}
-          height={height - (showToolbar ? 40 : 0)}
+          height={
+            typeof height === 'string' 
+              ? height 
+              : Math.max(100, height - (showToolbar ? 40 : 0))
+          }
           fontSize={fontSize}
           lineNumbers={showLineNumbers ? 'on' : 'off'}
           minimap={false}

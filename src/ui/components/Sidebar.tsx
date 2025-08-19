@@ -16,11 +16,12 @@ export interface SidebarProps {
   readonly onDisconnect?: () => void;
   readonly currentConnection?: ConnectionConfig | null;
   readonly isConnected?: boolean;
+  readonly onFileSelect?: (file: { path: string }) => void;
 }
 
 interface SectionProps {
   readonly title: string;
-  readonly iconName: 'database' | 'file';
+  readonly iconName: 'database' | 'file' | 'folder';
   readonly isExpanded: boolean;
   readonly onToggle: () => void;
   readonly onAdd?: () => void;
@@ -168,7 +169,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onConnect,
   onDisconnect,
   currentConnection,
-  isConnected
+  isConnected,
+  onFileSelect
 }) => {
   const { theme } = useTheme();
   const [expandedSections, setExpandedSections] = useState<Set<string>>(
@@ -219,7 +221,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       let nextNumber = 1;
       if (listResult.success && listResult.files) {
         const existingNumbers = listResult.files
-          .map((file: any) => {
+          .map((file: { name: string }) => {
             const match = file.name.match(/^(\d+)\.sql$/);
             return match ? parseInt(match[1], 10) : 0;
           })
@@ -291,14 +293,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Files Section */}
       <Section
-        title="Files"
-        iconName="file"
+        title="Workspace"
+        iconName="folder"
         isExpanded={expandedSections.has('files')}
         onToggle={() => handleSectionToggle('files')}
         onAdd={handleAddFile}
         onRefresh={handleRefreshFiles}
       >
-        <FileList refreshTrigger={fileListRefreshTrigger} />
+        <FileList 
+          refreshTrigger={fileListRefreshTrigger} 
+          {...(onFileSelect ? { onFileSelect: (file) => onFileSelect({ path: file.path }) } : {})}
+        />
       </Section>
 
       {/* Add Server Form Modal */}

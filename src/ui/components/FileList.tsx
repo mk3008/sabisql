@@ -55,7 +55,7 @@ export const FileList: React.FC<FileListProps> = ({
 
       if (result.success) {
         // Convert lastModified strings to Date objects
-        const files = (result.files || []).map(file => ({
+        const files = (result.files || []).map((file: { name: string; path: string; lastModified: string; size: number }) => ({
           ...file,
           lastModified: new Date(file.lastModified)
         }));
