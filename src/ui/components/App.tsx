@@ -4,13 +4,26 @@
  */
 
 import React, { useState, useCallback } from 'react';
+import { VscIcon } from './icons/VscIcon';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { SqlEditor } from './SqlEditor';
 import { QueryResults } from './QueryResults';
 import { ServersList } from './ServersList';
+import { QueryHistoryPanel } from './QueryHistoryPanel';
+import { PanelManager } from './PanelManager';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConnectionConfig } from '@core/entities/connection';
+
+interface QueryHistoryItem {
+  readonly id: string;
+  readonly sql: string;
+  readonly executedAt: Date;
+  readonly duration: number;
+  readonly rowCount?: number;
+  readonly success: boolean;
+  readonly error?: string;
+}
 
 interface AppState {
   readonly connectionConfig: ConnectionConfig | null;
@@ -19,10 +32,13 @@ interface AppState {
   readonly queryResults: any;
   readonly isExecuting: boolean;
   readonly error: string | null;
+  readonly queryHistory: readonly QueryHistoryItem[];
 }
 
 const AppContent: React.FC = () => {
   const { theme } = useTheme();
+  const [leftPanelVisible, setLeftPanelVisible] = useState(true);
+  const [rightPanelVisible, setRightPanelVisible] = useState(false);
   
   const [appState, setAppState] = useState<AppState>({
     connectionConfig: null,
@@ -30,7 +46,8 @@ const AppContent: React.FC = () => {
     currentSql: '-- Welcome to SabiSQL Editor\n-- Connect to PostgreSQL and start writing queries\n\nSELECT version();',
     queryResults: null,
     isExecuting: false,
-    error: null
+    error: null,
+    queryHistory: []
   });
 
   // Handle connection configuration
@@ -87,6 +104,8 @@ const AppContent: React.FC = () => {
       return;
     }
 
+    const startTime = Date.now();
+
     try {
       setAppState(prev => ({
         ...prev,
@@ -104,14 +123,39 @@ const AppContent: React.FC = () => {
       });
 
       const result = await response.json();
+      const duration = Date.now() - startTime;
 
       if (result.success) {
+        const historyItem: QueryHistoryItem = {
+          id: `query_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          sql,
+          executedAt: new Date(),
+          duration,
+          rowCount: result.result?.rowCount,
+          success: true
+        };
+
         setAppState(prev => ({
           ...prev,
           queryResults: result.result,
-          isExecuting: false
+          isExecuting: false,
+          queryHistory: [historyItem, ...prev.queryHistory].slice(0, 50) // Keep last 50 queries
         }));
       } else {
+        const historyItem: QueryHistoryItem = {
+          id: `query_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          sql,
+          executedAt: new Date(),
+          duration,
+          success: false,
+          error: result.error || 'Query execution failed'
+        };
+
+        setAppState(prev => ({
+          ...prev,
+          queryHistory: [historyItem, ...prev.queryHistory].slice(0, 50)
+        }));
+
         throw new Error(result.error || 'Query execution failed');
       }
 
@@ -157,6 +201,25 @@ const AppContent: React.FC = () => {
     setAppState(prev => ({ ...prev, error: null }));
   }, []);
 
+  // Handle query selection from history
+  const handleQuerySelect = useCallback((sql: string) => {
+    setAppState(prev => ({ ...prev, currentSql: sql }));
+  }, []);
+
+  // Clear query history
+  const handleClearHistory = useCallback(() => {
+    setAppState(prev => ({ ...prev, queryHistory: [] }));
+  }, []);
+
+  // Panel toggle handlers
+  const handleLeftPanelToggle = useCallback(() => {
+    setLeftPanelVisible(prev => !prev);
+  }, []);
+
+  const handleRightPanelToggle = useCallback(() => {
+    setRightPanelVisible(prev => !prev);
+  }, []);
+
   const appStyles = {
     container: {
       display: 'flex',
@@ -172,7 +235,8 @@ const AppContent: React.FC = () => {
       alignItems: 'center',
       padding: '0.5rem', // Smaller padding
       borderBottom: `1px solid ${theme.colors.border}`,
-      backgroundColor: theme.colors.surface
+      backgroundColor: theme.colors.surface,
+      zIndex: 100
     },
     title: {
       fontSize: theme.typography.fontSize.xl,
@@ -182,25 +246,38 @@ const AppContent: React.FC = () => {
     },
     controls: {
       display: 'flex',
-      gap: theme.spacing.md,
+      gap: theme.spacing.sm,
       alignItems: 'center'
     },
-    content: {
+    panelButton: {
+      padding: '4px 6px',
+      backgroundColor: 'transparent',
+      border: 'none',
+      cursor: 'pointer',
+      color: theme.colors.textSecondary,
+      borderRadius: theme.borderRadius.sm,
+      transition: 'all 0.2s ease',
       display: 'flex',
+      alignItems: 'center',
+      fontSize: '12px'
+    },
+    panelButtonActive: {
+      backgroundColor: theme.colors.accent + '20',
+      color: theme.colors.text
+    },
+    content: {
       flex: 1,
       overflow: 'hidden'
     },
-    sidebar: {
-      width: '300px',
-      borderRight: `1px solid ${theme.colors.border}`,
-      backgroundColor: theme.colors.surface,
-      display: 'flex',
-      flexDirection: 'column' as const
-    },
-    main: {
-      flex: 1,
+    centerContent: {
       display: 'flex',
       flexDirection: 'column' as const,
+      height: '100%'
+    },
+    editorResultsContainer: {
+      display: 'flex',
+      flexDirection: 'column' as const,
+      flex: 1,
       overflow: 'hidden'
     },
     errorBar: {
@@ -231,6 +308,52 @@ const AppContent: React.FC = () => {
         <h1 style={appStyles.title}>SabiSQL Editor</h1>
         <div style={appStyles.controls}>
           <ThemeToggle />
+          
+          {/* Left Panel Toggle */}
+          <button
+            style={{
+              ...appStyles.panelButton,
+              ...(leftPanelVisible ? appStyles.panelButtonActive : {})
+            }}
+            onClick={handleLeftPanelToggle}
+            title={leftPanelVisible ? 'Hide sidebar' : 'Show sidebar'}
+            onMouseEnter={(e) => {
+              if (!leftPanelVisible) {
+                Object.assign(e.currentTarget.style, appStyles.panelButtonActive);
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!leftPanelVisible) {
+                e.currentTarget.style.backgroundColor = 'transparent';
+                e.currentTarget.style.color = theme.colors.textSecondary;
+              }
+            }}
+          >
+            <VscIcon name="layout-sidebar-left" size={16} />
+          </button>
+
+          {/* Right Panel Toggle */}
+          <button
+            style={{
+              ...appStyles.panelButton,
+              ...(rightPanelVisible ? appStyles.panelButtonActive : {})
+            }}
+            onClick={handleRightPanelToggle}
+            title={rightPanelVisible ? 'Hide auxiliary bar' : 'Show auxiliary bar'}
+            onMouseEnter={(e) => {
+              if (!rightPanelVisible) {
+                Object.assign(e.currentTarget.style, appStyles.panelButtonActive);
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!rightPanelVisible) {
+                e.currentTarget.style.backgroundColor = 'transparent';
+                e.currentTarget.style.color = theme.colors.textSecondary;
+              }
+            }}
+          >
+            <VscIcon name="layout-sidebar-right" size={16} />
+          </button>
         </div>
       </header>
 
@@ -253,54 +376,69 @@ const AppContent: React.FC = () => {
         </div>
       )}
 
+      {/* 3-Panel Layout */}
       <div style={appStyles.content}>
-        {/* Sidebar */}
-        <aside style={{ ...appStyles.sidebar, width: 'auto' }}>
-          <ServersList
-            onConnect={handleConnect}
-            onDisconnect={handleDisconnect}
-            currentConnection={appState.connectionConfig}
-            isConnected={appState.isConnected}
-          />
-        </aside>
-
-        {/* Main content */}
-        <main style={appStyles.main}>
-          <div style={{ flex: '1 1 50%', minHeight: 0 }}>
-            <SqlEditor
-              initialValue={appState.currentSql}
-              onExecuteQuery={handleExecuteQuery}
-              onFormatQuery={handleFormatQuery}
-              onSaveFile={(content) => console.log('Save file:', content)}
-              isExecuting={appState.isExecuting}
-              readOnly={!appState.isConnected}
-              height={300}
+        <PanelManager
+          leftPanel={
+            <ServersList
+              onConnect={handleConnect}
+              onDisconnect={handleDisconnect}
+              currentConnection={appState.connectionConfig}
+              isConnected={appState.isConnected}
             />
-          </div>
-          
-          <div style={{ flex: '1 1 50%', minHeight: 0, borderTop: `1px solid ${theme.colors.border}` }}>
-            <QueryResults
-              results={appState.queryResults}
-              isLoading={appState.isExecuting}
-            />
-          </div>
-        </main>
-      </div>
+          }
+          centerPanel={
+            <div style={appStyles.centerContent}>
+              <div style={appStyles.editorResultsContainer}>
+                <div style={{ flex: '1 1 50%', minHeight: 0 }}>
+                  <SqlEditor
+                    initialValue={appState.currentSql}
+                    onExecuteQuery={handleExecuteQuery}
+                    onFormatQuery={handleFormatQuery}
+                    onSaveFile={(content) => console.log('Save file:', content)}
+                    isExecuting={appState.isExecuting}
+                    readOnly={!appState.isConnected}
+                    height={300}
+                  />
+                </div>
+                
+                <div style={{ flex: '1 1 50%', minHeight: 0, borderTop: `1px solid ${theme.colors.border}` }}>
+                  <QueryResults
+                    results={appState.queryResults}
+                    isLoading={appState.isExecuting}
+                  />
+                </div>
+              </div>
 
-      {/* Status bar */}
-      <div style={appStyles.statusBar}>
-        <span>
-          {appState.isConnected 
-            ? `Connected to ${appState.connectionConfig?.database}@${appState.connectionConfig?.host}`
-            : 'Not connected'
+              {/* Status bar */}
+              <div style={appStyles.statusBar}>
+                <span>
+                  {appState.isConnected 
+                    ? `Connected to ${appState.connectionConfig?.database}@${appState.connectionConfig?.host}`
+                    : 'Not connected'
+                  }
+                </span>
+                <span>
+                  {appState.queryResults?.rowCount !== undefined 
+                    ? `${appState.queryResults.rowCount} rows`
+                    : ''
+                  }
+                </span>
+              </div>
+            </div>
           }
-        </span>
-        <span>
-          {appState.queryResults?.rowCount !== undefined 
-            ? `${appState.queryResults.rowCount} rows`
-            : ''
+          rightPanel={
+            <QueryHistoryPanel
+              history={appState.queryHistory}
+              onQuerySelect={handleQuerySelect}
+              onClearHistory={handleClearHistory}
+            />
           }
-        </span>
+          leftPanelDefaultWidth={280}
+          rightPanelDefaultWidth={300}
+          showLeftPanel={leftPanelVisible}
+          showRightPanel={rightPanelVisible}
+        />
       </div>
     </div>
   );

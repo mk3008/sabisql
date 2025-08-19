@@ -25,7 +25,13 @@ import {
   VscMenu, VscEllipsis, VscFilter, VscExport,
   
   // Connection Icons
-  VscPlug, VscSync, VscCloudDownload
+  VscPlug, VscSync, VscCloudDownload,
+  
+  // Layout Icons
+  VscLayoutSidebarLeft, VscLayoutSidebarRight,
+  
+  // Misc Icons
+  VscStarFull
 } from 'react-icons/vsc';
 
 // Icon name to component mapping
@@ -82,6 +88,13 @@ const ICON_MAP = {
   'disconnect': VscPlug, // Using same icon for disconnect
   'sync': VscSync,
   'download': VscCloudDownload,
+  
+  // Layout
+  'layout-sidebar-left': VscLayoutSidebarLeft,
+  'layout-sidebar-right': VscLayoutSidebarRight,
+  
+  // Misc
+  'star': VscStarFull,
 } as const;
 
 export type IconName = keyof typeof ICON_MAP;
