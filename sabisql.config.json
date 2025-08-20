@@ -1,0 +1,23 @@
+{
+  "server": {
+    "port": 3013,
+    "host": "localhost"
+  },
+  "frontend": {
+    "port": 3012,
+    "host": "localhost"
+  },
+  "proxy": {
+    "enabled": true,
+    "target": "auto"
+  },
+  "workspace": {
+    "path": "./workspace"
+  },
+  "_comments": {
+    "server": "Backend server configuration",
+    "frontend": "Frontend development server configuration",
+    "proxy": "Development proxy settings",
+    "workspace": "SQL files workspace directory"
+  }
+}

@@ -23,6 +23,7 @@ export interface HonoServerConfig {
   readonly host: string;
   readonly corsOrigin?: string;
   readonly enableRateLimit?: boolean;
+  readonly frontendPort?: number;
 }
 
 // Create services
@@ -36,15 +37,8 @@ const app = new Hono();
 app.use('*', logger());
 app.use('*', secureHeaders());
 
-// CORS configuration
-app.use('/api/*', cors({
-  origin: (origin) => {
-    // Allow all origins in development, restrict in production
-    return origin || 'http://localhost:5173';
-  },
-  allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization'],
-}));
+// CORS will be configured dynamically in startHonoServer function
+let corsOrigins: string[] = [];
 
 // Simple rate limiting implementation
 const requestCounts = new Map<string, { count: number; resetTime: number }>();
@@ -579,8 +573,8 @@ app.put('/api/sql-files/:filename',
       try {
         await fs.access(newPath);
         throw new HTTPException(409, { message: 'File with new name already exists' });
-      } catch (error: any) {
-        if (error.code !== 'ENOENT') {
+      } catch (error: unknown) {
+        if (error instanceof Error && 'code' in error && error.code !== 'ENOENT') {
           throw error;
         }
       }
@@ -868,7 +862,26 @@ app.notFound((c) => {
 // Start server function
 export const startHonoServer = (config: HonoServerConfig): Promise<void> => {
   return new Promise((resolve) => {
+    // Configure CORS origins based on config
+    const allowedOrigins = [
+      `http://${config.host}:${config.frontendPort || 3003}`,
+      `http://127.0.0.1:${config.frontendPort || 3003}`,
+      `http://localhost:${config.frontendPort || 3003}`
+    ];
+    
+    if (config.corsOrigin) {
+      allowedOrigins.push(config.corsOrigin);
+    }
+    
+    // Configure CORS middleware dynamically
+    app.use('/api/*', cors({
+      origin: allowedOrigins,
+      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowHeaders: ['Content-Type', 'Authorization'],
+    }));
+    
     console.log(`🚀 Starting Hono server on ${config.host}:${config.port}`);
+    console.log(`🔗 CORS allowed origins: ${allowedOrigins.join(', ')}`);
     
     serve({
       fetch: app.fetch,

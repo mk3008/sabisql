@@ -2,9 +2,39 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 
+// Dynamic config loading for development
+const loadDevConfig = () => {
+  try {
+    // Try to load config (safely handle missing files)
+    const fs = require('fs');
+    const configPaths = [
+      resolve(__dirname, 'sabisql.config.json'),
+      resolve(__dirname, 'config/local.json'),
+      resolve(__dirname, 'config/default.json')
+    ];
+    
+    for (const configPath of configPaths) {
+      if (fs.existsSync(configPath)) {
+        const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+        console.log(`📄 Vite using config from: ${configPath}`);
+        return config;
+      }
+    }
+  } catch (error) {
+    console.warn('⚠️  Could not load config file, using defaults');
+  }
+  
+  // Fallback defaults
+  return {
+    server: { port: 3002, host: 'localhost' },
+    frontend: { port: 3001, host: 'localhost' }
+  };
+};
+
 // https://vitejs.dev/config/
 export default defineConfig(({ command, mode }) => {
   const isDevelopment = mode === 'development';
+  const devConfig = loadDevConfig();
   
   return {
     plugins: [react()],
@@ -44,19 +74,25 @@ export default defineConfig(({ command, mode }) => {
 
     // Development server configuration
     server: {
-      port: 3000,
+      port: process.env.SABISQL_FRONTEND_PORT 
+        ? Number(process.env.SABISQL_FRONTEND_PORT) 
+        : devConfig.frontend?.port || 3001,
       host: true,
       open: true,
       cors: true,
       // Proxy API requests to backend during development
       proxy: {
         '/api': {
-          target: `http://localhost:${process.env.API_PORT || 3001}`,
+          target: process.env.SABISQL_PROXY_TARGET || 
+                  `http://${devConfig.server?.host || 'localhost'}:${devConfig.server?.port || 3002}`,
           changeOrigin: true,
           secure: false,
           configure: (proxy, _options) => {
             proxy.on('error', (err, _req, _res) => {
               console.log('API Proxy error:', err);
+            });
+            proxy.on('proxyReq', (_proxyReq, req, _res) => {
+              console.log(`🔄 Proxying ${req.method} ${req.url} to backend`);
             });
           },
         },
@@ -65,12 +101,15 @@ export default defineConfig(({ command, mode }) => {
 
     // Preview server configuration (for production preview)
     preview: {
-      port: 3001,
+      port: process.env.SABISQL_FRONTEND_PORT 
+        ? Number(process.env.SABISQL_FRONTEND_PORT) 
+        : devConfig.frontend?.port || 3001,
       host: true,
       cors: true,
       proxy: {
         '/api': {
-          target: `http://localhost:${process.env.API_PORT || 3001}`,
+          target: process.env.SABISQL_PROXY_TARGET || 
+                  `http://${devConfig.server?.host || 'localhost'}:${devConfig.server?.port || 3002}`,
           changeOrigin: true,
           secure: false,
         },

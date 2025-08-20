@@ -4,30 +4,46 @@
 
 import { Command } from 'commander';
 import { startHonoServer } from '@server/index';
+import { configManager } from '@core/config/app-config';
 
 export const serverCommand = new Command('server')
   .description('Start SabiSQL web server with integrated SQL editor')
-  .option('-p, --port <port>', 'Server port', '3000')
-  .option('--host <host>', 'Server host', 'localhost')
-  .option('--workspace <path>', 'Workspace directory for SQL files', './workspace')
+  .option('-p, --port <port>', 'Override server port from config')
+  .option('--host <host>', 'Override server host from config')
+  .option('--workspace <path>', 'Override workspace directory from config')
+  .option('--show-config', 'Display current configuration and exit')
   .action(async (options) => {
     try {
+      // Show config and exit if requested
+      if (options.showConfig) {
+        configManager.printConfig();
+        return;
+      }
+
       console.log('🚀 Starting SabiSQL Server...');
       console.log('🔥 Using Hono for high-performance HTTP handling');
       console.log('============================');
 
-      const port = parseInt(options.port);
-      const { host, workspace } = options;
+      // Get configuration with CLI overrides
+      const config = configManager.getServerConfig();
+      const fullConfig = configManager.getConfig();
+      const port = options.port ? parseInt(options.port) : config.port;
+      const host = options.host || config.host;
+      const workspace = options.workspace || config.workspacePath;
+      const frontendPort = fullConfig.frontend?.port || 3003;
+
+      // Display effective configuration
+      console.log(`📡 Server: http://${host}:${port}`);
+      console.log(`🖥️  Frontend: http://${host}:${frontendPort}`);
+      console.log(`📁 Workspace: ${workspace}`);
 
       // Start Hono server
       await startHonoServer({
         port,
         host,
-        corsOrigin: `http://${host}:${port}`,
+        frontendPort,
         enableRateLimit: true
       });
-      
-      console.log(`📁 Workspace directory: ${workspace}`);
       console.log('');
       console.log('🎯 Available endpoints:');
       console.log(`  • Web Interface: http://${host}:${port}/`);

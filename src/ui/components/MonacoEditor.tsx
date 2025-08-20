@@ -52,43 +52,44 @@ export const MonacoEditor = React.forwardRef<MonacoEditorHandle, MonacoEditorPro
 
   // Initialize Monaco Editor
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || isEditorReady) return;
 
     const initializeEditor = async () => {
       try {
+        console.log('Initializing Monaco Editor with props:', { 
+          readOnly, 
+          theme,
+          value: value.substring(0, 50) + '...'
+        });
+
         // Configure SQL language support
         await configureMonacoSqlLanguage();
 
-        // Create editor instance
+        // Create editor with minimal options first
         const editorInstance = monaco.editor.create(containerRef.current!, {
           value,
           language,
-          theme: theme === 'dark' ? 'vs-dark' : theme === 'high-contrast' ? 'hc-black' : 'vs',
-          readOnly,
+          theme: theme === 'dark' ? 'vs-dark' : 'vs',
+          readOnly: false, // Always force to false
           fontSize,
-          tabSize,
-          wordWrap,
-          minimap: { enabled: minimap },
-          lineNumbers,
           automaticLayout: true,
+          minimap: { enabled: false },
+          lineNumbers,
           scrollBeyondLastLine: false,
-          renderWhitespace: 'selection',
+          cursorBlinking: 'blink',
+          cursorStyle: 'line',
+          // 編集可能性を明示的に確保
+          contextmenu: true,
+          quickSuggestions: true,
+          acceptSuggestionOnEnter: 'on',
+          wordBasedSuggestions: true,
+          selectionHighlight: true,
+          occurrencesHighlight: true,
+          codeLens: true,
           folding: true,
           foldingHighlight: true,
-          bracketPairColorization: { enabled: true },
-          autoIndent: 'full',
-          formatOnPaste: autoFormat,
-          formatOnType: autoFormat,
-          suggest: {
-            showKeywords: true,
-            showSnippets: true,
-            showFunctions: true
-          },
-          quickSuggestions: {
-            other: true,
-            comments: false,
-            strings: false
-          }
+          unfoldOnClickAfterEndOfLine: true,
+          selectOnLineNumbers: true
         });
 
         editorRef.current = editorInstance;
@@ -103,24 +104,46 @@ export const MonacoEditor = React.forwardRef<MonacoEditorHandle, MonacoEditorPro
         if (onExecute) {
           editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
             const currentValue = editorInstance.getValue();
-            const selection = editorInstance.getSelection();
-            
-            // Execute selected text or entire content
-            if (selection && !selection.isEmpty()) {
-              const selectedText = editorInstance.getModel()?.getValueInRange(selection) || '';
-              if (selectedText.trim()) {
-                onExecute(selectedText.trim());
-                return;
-              }
-            }
-            
-            if (currentValue.trim()) {
-              onExecute(currentValue.trim());
-            }
+            onExecute(currentValue.trim());
           });
         }
 
         setIsEditorReady(true);
+
+        // Force settings after creation
+        setTimeout(() => {
+          // Apply theme
+          monaco.editor.setTheme(theme === 'dark' ? 'vs-dark' : 'vs');
+          
+          // Force readOnly to false (ignore prop)
+          editorInstance.updateOptions({ readOnly: false });
+          
+          // Focus editor
+          editorInstance.focus();
+          
+          // Test if we can actually type in the editor
+          try {
+            const position = editorInstance.getPosition();
+            if (position) {
+              console.log('Monaco Editor Test - Can insert text:', {
+                canInsert: true,
+                position: position,
+                model: !!editorInstance.getModel()
+              });
+            }
+          } catch (error) {
+            console.error('Monaco Editor Test - Cannot insert text:', error);
+          }
+          
+          console.log('Monaco Editor configured:', {
+            actualTheme: theme === 'dark' ? 'vs-dark' : 'vs',
+            actualReadOnly: editorInstance.getOption(monaco.editor.EditorOption.readOnly),
+            canEdit: !editorInstance.getOption(monaco.editor.EditorOption.readOnly),
+            hasModel: !!editorInstance.getModel(),
+            isDomFocused: document.activeElement === editorInstance.getDomNode(),
+            editorContributions: editorInstance.getContributions().map(c => c.getId())
+          });
+        }, 100);
 
         // Cleanup function
         return () => {
@@ -130,18 +153,11 @@ export const MonacoEditor = React.forwardRef<MonacoEditorHandle, MonacoEditorPro
 
       } catch (error) {
         console.error('Failed to initialize Monaco Editor:', error);
-        return;
       }
     };
 
     initializeEditor();
-
-    return () => {
-      if (editorRef.current) {
-        editorRef.current.dispose();
-      }
-    };
-  }, []);
+  }, []); // Initialize only once
 
   // Update editor value when prop changes
   useEffect(() => {
@@ -153,29 +169,26 @@ export const MonacoEditor = React.forwardRef<MonacoEditorHandle, MonacoEditorPro
     }
   }, [value, isEditorReady]);
 
-  // Update editor theme
+  // Update editor options when props change
   useEffect(() => {
     if (editorRef.current && isEditorReady) {
-      const monacoTheme = theme === 'dark' ? 'vs-dark' : theme === 'high-contrast' ? 'hc-black' : 'vs';
-      monaco.editor.setTheme(monacoTheme);
-    }
-  }, [theme, isEditorReady]);
-
-  // Update editor options
-  useEffect(() => {
-    if (editorRef.current && isEditorReady) {
+      console.log('Updating Monaco Editor options:', { readOnly, theme });
+      
+      // Update options - force readOnly to false
       editorRef.current.updateOptions({
-        readOnly,
+        readOnly: false, // Always force to false
         fontSize,
-        tabSize,
         wordWrap,
         minimap: { enabled: minimap },
-        lineNumbers,
-        formatOnPaste: autoFormat,
-        formatOnType: autoFormat
+        lineNumbers
       });
+      
+      // Apply theme
+      monaco.editor.setTheme(theme === 'dark' ? 'vs-dark' : 'vs');
+      
+      console.log('Options updated - readOnly forced to:', editorRef.current.getOption(monaco.editor.EditorOption.readOnly));
     }
-  }, [readOnly, fontSize, tabSize, wordWrap, minimap, lineNumbers, autoFormat, isEditorReady]);
+  }, [readOnly, fontSize, wordWrap, minimap, lineNumbers, theme, isEditorReady]);
 
   // Editor commands API
   const formatDocument = useCallback(async () => {

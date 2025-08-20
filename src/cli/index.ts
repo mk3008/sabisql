@@ -5,6 +5,7 @@ import { connectCommand } from './commands/connect';
 import { queryCommand } from './commands/query';  
 import { serverCommand } from './commands/server';
 import { listConnectionsCommand } from './commands/list';
+import { createConfigCommand } from './commands/config';
 
 const program = new Command();
 
@@ -18,6 +19,7 @@ program.addCommand(connectCommand);
 program.addCommand(queryCommand);
 program.addCommand(serverCommand);
 program.addCommand(listConnectionsCommand);
+program.addCommand(createConfigCommand());
 
 // Handle unknown commands
 program.on('command:*', (operands: string[]) => {

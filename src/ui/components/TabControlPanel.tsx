@@ -3,7 +3,7 @@
  * Center panel with tabs for SQL files and split editor/results layout
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon } from './icons/VscIcon';
 import { SqlEditor } from './SqlEditor';
@@ -38,6 +38,7 @@ export interface TabControlPanelProps {
   readonly readOnly?: boolean;
   readonly selectedFile?: string | null;
   readonly onFileContentLoad?: (filePath: string) => Promise<string>;
+  readonly isConnected?: boolean;
 }
 
 export const TabControlPanel: React.FC<TabControlPanelProps> = ({
@@ -48,13 +49,20 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
   isExecuting = false,
   readOnly = false,
   selectedFile,
-  onFileContentLoad
+  onFileContentLoad,
+  isConnected = false
 }) => {
   const { theme } = useTheme();
   const [tabs, setTabs] = useState<TabData[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [editorContent, setEditorContent] = useState('-- Welcome to SabiSQL Editor\n-- Select a file from the sidebar or create a new one\n\nSELECT version();');
-  const [panelSizes] = useState([50, 50]); // Editor: 50%, Results: 50%
+  const [panelSizes, setPanelSizes] = useState([30, 70]); // Editor: 30%, Results: 70% - more space for results
+  const tabsRef = useRef<TabData[]>([]);
+
+  // Sync tabs with ref
+  useEffect(() => {
+    tabsRef.current = tabs;
+  }, [tabs]);
 
   // Load file content when selectedFile changes
   useEffect(() => {
@@ -64,11 +72,12 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
           const content = await onFileContentLoad(selectedFile);
           const fileName = selectedFile.split('/').pop() || 'untitled.sql';
           
-          // Check if tab already exists
-          const existingTab = tabs.find(tab => tab.filePath === selectedFile);
+          // Check if tab already exists using ref
+          const existingTab = tabsRef.current.find(tab => tab.filePath === selectedFile);
           if (existingTab) {
             setActiveTabId(existingTab.id);
-            setEditorContent(content);
+            // Use existing tab content if modified, otherwise use file content
+            setEditorContent(existingTab.modified ? existingTab.content : content);
           } else {
             // Create new tab
             const newTab: TabData = {
@@ -90,7 +99,7 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
       
       loadFileContent();
     }
-  }, [selectedFile, onFileContentLoad, tabs]);
+  }, [selectedFile, onFileContentLoad]); // Remove tabs from dependencies to prevent reload loop
 
   // Get active tab
   const activeTab = tabs.find(tab => tab.id === activeTabId);
@@ -320,33 +329,39 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
             flexDirection: 'column', 
             height: '100%' 
           }}>
-            {/* SQL Editor Panel */}
+            {/* SQL Editor Panel - Content-based height */}
             <div style={{ 
-              flex: `${panelSizes[0]}`, 
-              minHeight: '200px',
+              flex: '0 0 auto', // Auto-size based on content
+              minHeight: '250px', // Reasonable minimum for editing
+              maxHeight: '40vh', // Reasonable maximum height
+              // Remove fixed height to allow content-based sizing
               display: 'flex', 
               flexDirection: 'column',
-              borderBottom: `1px solid ${theme.colors.border}`
+              borderBottom: `1px solid ${theme.colors.border}`,
+              overflow: 'hidden',
+              // backgroundColor: '#ffcccc' // DEBUG: Red background for SQL Editor Panel - REMOVED
             }}>
               <SqlEditor
                 initialValue={editorContent}
                 value={editorContent}
                 onChange={handleEditorChange}
-                onExecuteQuery={handleExecuteQuery}
+                onExecuteQuery={isConnected ? handleExecuteQuery : undefined}
                 {...(onFormatQuery ? { onFormatQuery } : {})}
                 onSaveFile={handleSave}
                 isExecuting={isExecuting}
-                readOnly={readOnly}
-                height="100%"
+                readOnly={false}
+                height="250px" // Fixed smaller height instead of 100%
               />
             </div>
 
             {/* Query Results Panel */}
             <div style={{ 
-              flex: `${panelSizes[1]}`, 
+              flex: `1 1 ${panelSizes[1]}%`, 
               minHeight: '150px',
               display: 'flex', 
-              flexDirection: 'column' 
+              flexDirection: 'column',
+              overflow: 'hidden',
+              // backgroundColor: '#ccffcc' // DEBUG: Green background for Query Results Panel - REMOVED
             }}>
               <QueryResults
                 results={queryResults ?? null}

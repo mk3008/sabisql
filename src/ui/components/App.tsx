@@ -448,9 +448,10 @@ const AppContent: React.FC = () => {
                   onSaveFile={handleFileSave}
                   queryResults={appState.queryResults as QueryResult | null}
                   isExecuting={appState.isExecuting}
-                  readOnly={!appState.isConnected}
+                  readOnly={false}
                   selectedFile={selectedFile}
                   onFileContentLoad={handleFileContentLoad}
+                  isConnected={appState.isConnected}
                 />
               </div>
 

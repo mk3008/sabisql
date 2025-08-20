@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { MonacoEditor, MonacoEditorHandle } from './MonacoEditor';
+import { StableMonacoEditor } from './StableMonacoEditor';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon, IconName } from './icons/VscIcon';
 import './icons/VscIcon.css';
@@ -52,7 +52,6 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   const [sqlContent, setSqlContent] = useState(value ?? initialValue);
   const [isFormatting, setIsFormatting] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const editorRef = useRef<MonacoEditorHandle>(null);
 
   // Update content when external value changes
   useEffect(() => {
@@ -79,22 +78,15 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
 
     try {
       setIsFormatting(true);
-      const selectedText = editorRef.current?.getSelectedText() || '';
-      const textToFormat = selectedText || sqlContent;
+      const textToFormat = sqlContent;
       
       if (textToFormat.trim()) {
         const formattedSql = await onFormatQuery(textToFormat);
         
-        if (selectedText) {
-          // Replace selected text
-          // TODO: Implement selected text replacement
-          console.log('Formatted selected text:', formattedSql);
-        } else {
-          // Replace entire content
-          setSqlContent(formattedSql);
-          setHasUnsavedChanges(formattedSql !== (value ?? initialValue));
-          onChange?.(formattedSql);
-        }
+        // Replace entire content
+        setSqlContent(formattedSql);
+        setHasUnsavedChanges(formattedSql !== (value ?? initialValue));
+        onChange?.(formattedSql);
       }
     } catch (error) {
       console.error('Failed to format SQL:', error);
@@ -111,7 +103,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   }, [onSaveFile, hasUnsavedChanges]);
 
   const handleFocus = useCallback(() => {
-    editorRef.current?.focusEditor();
+    // フォーカスはStableMonacoEditorが内部で管理
   }, []);
 
   const editorActions: EditorAction[] = [
@@ -155,7 +147,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   }, [sqlContent, handleExecute, handleFormat, handleSave]);
 
   return (
-    <div className="sql-editor" style={{ display: 'flex', flexDirection: 'column' }}>
+    <div className="sql-editor" style={{ display: 'flex', flexDirection: 'column' /* DEBUG background removed */ }}>
       {showToolbar && (
         <div 
           className="sql-editor-toolbar"
@@ -220,24 +212,25 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         </div>
       )}
       
-      <div className="sql-editor-content" onClick={handleFocus}>
-        <MonacoEditor
-          ref={editorRef}
+      <div className="sql-editor-content" onClick={handleFocus} style={{ /* DEBUG background removed */ }}>
+        <StableMonacoEditor
           value={sqlContent}
           onChange={handleContentChange}
           onExecute={handleExecute}
-          theme={theme.mode === 'dark' ? 'dark' : 'light'}
-          readOnly={readOnly}
+          theme={(() => {
+            const monacoTheme = theme.mode === 'dark' ? 'dark' : 'light';
+            console.log('SqlEditor theme passing:', {
+              themeMode: theme.mode,
+              monacoTheme
+            });
+            return monacoTheme;
+          })()}
+          readOnly={false}
           height={
             typeof height === 'string' 
               ? height 
-              : Math.max(100, height - (showToolbar ? 40 : 0))
+              : Math.max(300, height - (showToolbar ? 40 : 0))
           }
-          fontSize={fontSize}
-          lineNumbers={showLineNumbers ? 'on' : 'off'}
-          minimap={false}
-          wordWrap="on"
-          autoFormat={true}
         />
       </div>
       

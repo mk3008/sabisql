@@ -1,0 +1,17 @@
+{
+  "server": {
+    "port": 3002,
+    "host": "localhost"
+  },
+  "frontend": {
+    "port": 3001,
+    "host": "localhost"
+  },
+  "proxy": {
+    "enabled": true,
+    "target": "auto"
+  },
+  "workspace": {
+    "path": "./workspace"
+  }
+}
