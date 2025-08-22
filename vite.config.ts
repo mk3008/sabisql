@@ -42,6 +42,7 @@ export default defineConfig(({ command, mode }) => {
     // Entry point configuration
     root: '.',
     publicDir: 'public',
+    base: '/',
     
     // Build configuration
     build: {

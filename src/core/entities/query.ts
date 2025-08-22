@@ -15,7 +15,7 @@ export interface SqlQuery {
 
 export interface QueryResult {
   readonly queryId: string;
-  readonly rows: readonly Record<string, any>[];
+  readonly rows: readonly Record<string, unknown>[];
   readonly rowCount: number;
   readonly columns: readonly ColumnInfo[];
   readonly executionTimeMs: number;
@@ -57,7 +57,7 @@ export const markQueryExecuted = (query: SqlQuery): SqlQuery => ({
 
 export const createQueryResult = (
   queryId: string,
-  rows: Record<string, any>[],
+  rows: Record<string, unknown>[],
   columns: ColumnInfo[],
   executionTimeMs: number
 ): QueryResult => ({

@@ -39,6 +39,7 @@ export interface TabControlPanelProps {
   readonly selectedFile?: string | null;
   readonly onFileContentLoad?: (filePath: string) => Promise<string>;
   readonly isConnected?: boolean;
+  readonly onSelectedFileChange?: (filePath: string | null) => void; // Called when selection should change
 }
 
 export const TabControlPanel: React.FC<TabControlPanelProps> = ({
@@ -47,17 +48,19 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
   onSaveFile,
   queryResults,
   isExecuting = false,
-  readOnly = false,
   selectedFile,
   onFileContentLoad,
-  isConnected = false
+  isConnected = false,
+  onSelectedFileChange
 }) => {
   const { theme } = useTheme();
   const [tabs, setTabs] = useState<TabData[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [editorContent, setEditorContent] = useState('-- Welcome to SabiSQL Editor\n-- Select a file from the sidebar or create a new one\n\nSELECT version();');
-  const [panelSizes, setPanelSizes] = useState([30, 70]); // Editor: 30%, Results: 70% - more space for results
+  const [panelSizes] = useState([30, 70]); // Editor: 30%, Results: 70% - more space for results
   const tabsRef = useRef<TabData[]>([]);
+  const lastFileSelectionRef = useRef<string | null>(null);
+  const fileSelectionCountRef = useRef<number>(0);
 
   // Sync tabs with ref
   useEffect(() => {
@@ -67,21 +70,55 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
   // Load file content when selectedFile changes
   useEffect(() => {
     if (selectedFile && onFileContentLoad) {
+      // Track file selection to handle same file clicks
+      const isSameFile = lastFileSelectionRef.current === selectedFile;
+      lastFileSelectionRef.current = selectedFile;
+      fileSelectionCountRef.current += 1;
+      
       const loadFileContent = async () => {
         try {
           const content = await onFileContentLoad(selectedFile);
           const fileName = selectedFile.split('/').pop() || 'untitled.sql';
           
+          console.log('Processing file selection:', fileName, 'Count:', fileSelectionCountRef.current, 'Same file:', isSameFile, 'Current active tab:', activeTabId);
+          
           // Check if tab already exists using ref
           const existingTab = tabsRef.current.find(tab => tab.filePath === selectedFile);
           if (existingTab) {
+            console.log('Tab already exists:', existingTab.id, existingTab.fileName);
+            
+            // For same file selection, always activate the tab even if it's already active
+            // This handles the case where user clicks the same file to re-focus
+            if (isSameFile && activeTabId === existingTab.id) {
+              console.log('Same file clicked, re-activating tab:', existingTab.id);
+              // Force re-activation by briefly clearing then setting
+              setActiveTabId(null);
+              setTimeout(() => {
+                setActiveTabId(existingTab.id);
+                setEditorContent(existingTab.modified ? existingTab.content : content);
+              }, 10);
+              return;
+            }
+            
+            console.log('Activating existing tab:', existingTab.id);
+            const contentToUse = existingTab.modified ? existingTab.content : content;
+            
+            // Update tab content if file was modified on disk and tab wasn't modified
+            if (!existingTab.modified && existingTab.content !== content) {
+              setTabs(prev => prev.map(tab => 
+                tab.id === existingTab.id 
+                  ? { ...tab, content }
+                  : tab
+              ));
+            }
+            
             setActiveTabId(existingTab.id);
-            // Use existing tab content if modified, otherwise use file content
-            setEditorContent(existingTab.modified ? existingTab.content : content);
+            setEditorContent(contentToUse);
           } else {
+            console.log('Creating new tab for:', fileName);
             // Create new tab
             const newTab: TabData = {
-              id: `tab_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+              id: `tab_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
               fileName,
               filePath: selectedFile,
               content,
@@ -99,45 +136,67 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
       
       loadFileContent();
     }
-  }, [selectedFile, onFileContentLoad]); // Remove tabs from dependencies to prevent reload loop
+  }, [selectedFile, onFileContentLoad]); // Remove activeTabId from dependencies to prevent loops
 
   // Get active tab
   const activeTab = tabs.find(tab => tab.id === activeTabId);
 
-  // Handle tab selection
+  // Handle tab selection with debugging
   const handleTabSelect = useCallback((tabId: string) => {
+    console.log('Tab selection requested:', tabId);
     const tab = tabs.find(t => t.id === tabId);
     if (tab) {
+      console.log('Tab found, activating:', tab.fileName);
       setActiveTabId(tabId);
       setEditorContent(tab.content);
+    } else {
+      console.warn('Tab not found:', tabId, 'Available tabs:', tabs.map(t => t.id));
     }
   }, [tabs]);
 
-  // Handle tab close
+  // Handle tab close with debugging
   const handleTabClose = useCallback((tabId: string, event?: React.MouseEvent) => {
     if (event) {
       event.stopPropagation();
     }
     
     const tabToClose = tabs.find(tab => tab.id === tabId);
+    console.log('Closing tab:', tabToClose?.fileName, 'ID:', tabId);
+    
     if (tabToClose?.modified) {
       if (!window.confirm(`${tabToClose.fileName} has unsaved changes. Close anyway?`)) {
         return;
       }
     }
 
+    const closedTabIndex = tabs.findIndex(tab => tab.id === tabId);
     const newTabs = tabs.filter(tab => tab.id !== tabId);
     setTabs(newTabs);
     
     // Select another tab if the closed tab was active
     if (activeTabId === tabId) {
-      const nextTab = newTabs[0];
-      if (nextTab) {
+      if (newTabs.length > 0) {
+        // Select tab at [current index - 1], but not less than 0
+        const nextIndex = Math.max(0, closedTabIndex - 1);
+        const nextTab = newTabs[nextIndex] || newTabs[0]; // Fallback to first tab
+        
+        console.log('Selecting next tab after close:', nextTab.fileName, 'Index:', nextIndex);
         setActiveTabId(nextTab.id);
         setEditorContent(nextTab.content);
+        
+        // Notify parent to update selectedFile
+        if (onSelectedFileChange) {
+          onSelectedFileChange(nextTab.filePath);
+        }
       } else {
+        console.log('No tabs remaining, clearing selection');
         setActiveTabId(null);
         setEditorContent('-- No files open\n-- Select a file from the sidebar to begin');
+        
+        // Notify parent to clear selectedFile
+        if (onSelectedFileChange) {
+          onSelectedFileChange(null);
+        }
       }
     }
   }, [tabs, activeTabId]);
@@ -345,7 +404,7 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
                 initialValue={editorContent}
                 value={editorContent}
                 onChange={handleEditorChange}
-                onExecuteQuery={isConnected ? handleExecuteQuery : undefined}
+                {...(isConnected && { onExecuteQuery: () => handleExecuteQuery() })}
                 {...(onFormatQuery ? { onFormatQuery } : {})}
                 onSaveFile={handleSave}
                 isExecuting={isExecuting}

@@ -214,9 +214,25 @@ const AppContent: React.FC = () => {
     setAppState(prev => ({ ...prev, queryHistory: [] }));
   }, []);
 
-  // Handle file selection from sidebar
+  // Handle file selection from sidebar with smart trigger
   const handleFileSelect = useCallback((file: { path: string }) => {
+    console.log('File selection triggered:', file.path, 'Current selectedFile:', selectedFile);
+    
+    // Always set the selected file - let TabControlPanel handle the logic
     setSelectedFile(file.path);
+    
+    // For same file selection, add a timestamp to force re-evaluation
+    // This is a cleaner approach than clearing and resetting
+    if (selectedFile === file.path) {
+      console.log('Same file selected, using timestamp trigger');
+      // We'll use a different mechanism in TabControlPanel
+    }
+  }, [selectedFile]);
+
+  // Handle tab-driven file selection changes (when tabs are closed/switched)
+  const handleSelectedFileChange = useCallback((filePath: string | null) => {
+    console.log('Selected file changed from tab:', filePath);
+    setSelectedFile(filePath);
   }, []);
 
   // Load file content
@@ -452,6 +468,7 @@ const AppContent: React.FC = () => {
                   selectedFile={selectedFile}
                   onFileContentLoad={handleFileContentLoad}
                   isConnected={appState.isConnected}
+                  onSelectedFileChange={handleSelectedFileChange}
                 />
               </div>
 

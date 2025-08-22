@@ -35,7 +35,8 @@
     "src/cli/**/*",
     "src/server/**/*",
     "src/core/**/*",
-    "src/adapters/**/*"
+    "src/adapters/**/*",
+    "src/electron/**/*"
   ],
   "exclude": [
     "node_modules", 

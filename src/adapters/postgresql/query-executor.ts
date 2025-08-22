@@ -3,13 +3,18 @@
  * Handles SQL execution with proper error handling and result formatting
  */
 
-import { Client, QueryResult as PgQueryResult } from 'pg';
+import { Client, QueryResult as PgQueryResult, FieldDef } from 'pg';
 import { QueryResult, QueryError, ColumnInfo } from '@core/entities/query';
 
 interface ExecutionOptions {
   readonly timeout?: number;
   readonly maxRows?: number;
   readonly enableExplain?: boolean;
+}
+
+interface PostgreSQLError extends Error {
+  readonly code?: string;
+  readonly position?: string;
 }
 
 // Execute SQL query with proper error handling and result formatting
@@ -89,7 +94,7 @@ async function executeWithTimeout(
   return Promise.race([queryPromise, timeoutPromise]);
 }
 
-function formatColumnInfo(fields: any[]): ColumnInfo[] {
+function formatColumnInfo(fields: readonly FieldDef[]): ColumnInfo[] {
   return fields.map(field => ({
     name: field.name,
     dataTypeID: field.dataTypeID,
@@ -104,13 +109,22 @@ function createExecutionError(
   error: Error,
   _executionTimeMs: number
 ): QueryError {
-  return {
+  const pgError = error as PostgreSQLError;
+  const result: QueryError = {
     queryId,
     message: error.message || 'Unknown error',
-    code: (error as any).code,
-    position: (error as any).position,
     executedAt: new Date()
   };
+  
+  if (pgError.code) {
+    (result as { code?: string }).code = pgError.code;
+  }
+  
+  if (pgError.position) {
+    (result as { position?: number }).position = parseInt(pgError.position);
+  }
+  
+  return result;
 }
 
 function generateExecutionId(): string {

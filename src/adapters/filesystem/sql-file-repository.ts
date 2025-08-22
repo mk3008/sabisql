@@ -186,7 +186,7 @@ export const createFilesystemSqlFileRepository = (
       // Transform dates back to Date objects
       const files: Record<string, SqlFileMetadata> = {};
       for (const [id, file] of Object.entries(parsed.files || {})) {
-        const fileData = file as any;
+        const fileData = file as SqlFileMetadata & { createdAt: string; modifiedAt: string };
         files[id] = {
           ...fileData,
           createdAt: new Date(fileData.createdAt),

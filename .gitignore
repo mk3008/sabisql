@@ -153,6 +153,15 @@ vite.config.ts.timestamp-*
 # GitHub Pages build output
 /docs/
 
+# Electron build output
+/release/
+*.dmg
+*.exe
+*.AppImage
+*.snap
+*.deb
+*.rpm
+
 # Claude Code conversation logs (contains sensitive conversation data)
 .claude/conversation_logs/
 *.transcript.json

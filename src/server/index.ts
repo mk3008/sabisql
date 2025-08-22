@@ -3,7 +3,7 @@
  * Modern, fast HTTP API for PostgreSQL query execution and management
  */
 
-import { Hono } from 'hono';
+import { Hono, Context, Next } from 'hono';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { cors } from 'hono/cors';
@@ -38,12 +38,11 @@ app.use('*', logger());
 app.use('*', secureHeaders());
 
 // CORS will be configured dynamically in startHonoServer function
-let corsOrigins: string[] = [];
 
 // Simple rate limiting implementation
 const requestCounts = new Map<string, { count: number; resetTime: number }>();
 
-const queryRateLimit = async (c: any, next: any) => {
+const queryRateLimit = async (c: Context, next: Next) => {
   const clientIP = c.env?.ip || c.req.header('x-forwarded-for') || 'unknown';
   const now = Date.now();
   const windowMs = 5 * 60 * 1000; // 5 minutes
@@ -68,7 +67,9 @@ app.get('/api/health', (c) => {
   return c.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
-    service: 'sabisql-api'
+    service: 'sabisql-api',
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV || 'development'
   });
 });
 
@@ -859,40 +860,67 @@ app.notFound((c) => {
   }, 404);
 });
 
-// Start server function
-export const startHonoServer = (config: HonoServerConfig): Promise<void> => {
-  return new Promise((resolve) => {
-    // Configure CORS origins based on config
-    const allowedOrigins = [
-      `http://${config.host}:${config.frontendPort || 3003}`,
-      `http://127.0.0.1:${config.frontendPort || 3003}`,
-      `http://localhost:${config.frontendPort || 3003}`
-    ];
-    
-    if (config.corsOrigin) {
-      allowedOrigins.push(config.corsOrigin);
+// Start server function with port collision handling
+export const startHonoServer = async (config: HonoServerConfig): Promise<{ port: number; server: ReturnType<typeof serve> }> => {
+  // Import port availability functions
+  const { isPortAvailable, findAvailablePort } = await import('@core/config/app-config');
+  
+  let actualPort = config.port;
+  
+  // Check if the configured port is available
+  try {
+    if (!(await isPortAvailable(config.port))) {
+      console.warn(`⚠️  Port ${config.port} is in use, finding alternative...`);
+      actualPort = await findAvailablePort(config.port);
+      console.log(`✅ Found available port: ${actualPort}`);
     }
-    
-    // Configure CORS middleware dynamically
-    app.use('/api/*', cors({
-      origin: allowedOrigins,
-      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization'],
-    }));
-    
-    console.log(`🚀 Starting Hono server on ${config.host}:${config.port}`);
-    console.log(`🔗 CORS allowed origins: ${allowedOrigins.join(', ')}`);
-    
-    serve({
-      fetch: app.fetch,
-      port: config.port,
-      hostname: config.host,
-    }, () => {
-      console.log(`✅ Hono server running at http://${config.host}:${config.port}`);
-      console.log(`📊 Health check: http://${config.host}:${config.port}/api/health`);
-      resolve();
-    });
+  } catch (error) {
+    console.error('❌ Failed to check port availability:', error);
+    // Continue with configured port as fallback
+  }
+  
+  // Configure CORS origins based on config
+  const allowedOrigins = [
+    `http://${config.host}:${config.frontendPort || 3003}`,
+    `http://127.0.0.1:${config.frontendPort || 3003}`,
+    `http://localhost:${config.frontendPort || 3003}`
+  ];
+  
+  if (config.corsOrigin) {
+    allowedOrigins.push(config.corsOrigin);
+  }
+  
+  // Configure CORS middleware dynamically
+  app.use('/api/*', cors({
+    origin: allowedOrigins,
+    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization'],
+  }));
+  
+  console.log(`🚀 Starting Hono server on ${config.host}:${actualPort}`);
+  console.log(`🔗 CORS allowed origins: ${allowedOrigins.join(', ')}`);
+  
+  return new Promise<{ port: number; server: ReturnType<typeof serve> }>((resolve, reject) => {
+    try {
+      const server = serve({
+        fetch: app.fetch,
+        port: actualPort,
+        hostname: config.host,
+      }, () => {
+        console.log(`✅ Hono server running at http://${config.host}:${actualPort}`);
+        console.log(`📊 Health check: http://${config.host}:${actualPort}/api/health`);
+        resolve({ port: actualPort, server });
+      });
+      
+      // Handle server errors
+      server.on?.('error', (error: Error) => {
+        console.error('❌ Server error:', error);
+        reject(error);
+      });
+      
+    } catch (error) {
+      console.error('❌ Failed to start server:', error);
+      reject(error);
+    }
   });
 };
-
-export { app };

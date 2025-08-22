@@ -1,0 +1,16 @@
+{
+  "resolveFullPaths": true,
+  "silent": false,
+  "verbose": false,
+  "replacers": {
+    "@/*": "./src/*",
+    "@core/*": "./src/core/*",
+    "@adapters/*": "./src/adapters/*",
+    "@cli/*": "./src/cli/*",
+    "@server/*": "./src/server/*"
+  },
+  "excludePatterns": [
+    "node_modules/**/*",
+    "electron"
+  ]
+}

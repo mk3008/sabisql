@@ -11,7 +11,6 @@ export interface StableMonacoEditorProps {
   onChange: (value: string) => void;
   onExecute?: (sql: string) => void;
   theme?: 'light' | 'dark';
-  readOnly?: boolean;
   height?: string | number;
 }
 
@@ -20,7 +19,6 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
   onChange,
   onExecute,
   theme = 'light',
-  readOnly = false,
   height = 400
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -64,6 +62,7 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
         cursorBlinking: 'blink',
         renderLineHighlight: 'line',
         selectionHighlight: true,
+        occurrencesHighlight: 'singleFile', // Enable selection highlighting
         contextmenu: true,
         selectOnLineNumbers: true,
         folding: true,
@@ -134,8 +133,7 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
   const layoutEditor = useCallback(() => {
     if (editorRef.current && containerRef.current) {
       // Get the editor wrapper element (following legacy pattern)
-      const editorWrapper = containerRef.current;
-      const containerRect = editorWrapper.getBoundingClientRect();
+      const containerRect = containerRef.current.getBoundingClientRect();
       
       // Use legacy approach: width without restriction, height with minimum
       const editorWidth = containerRect.width || 800; // Remove width restriction
@@ -155,7 +153,7 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
         height: editorHeight
       });
     }
-  }, [height]);
+  }, []);
 
   // 値の更新（外部からの変更のみ）
   useEffect(() => {
@@ -213,6 +211,7 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
         cursorBlinking: 'blink',
         renderLineHighlight: 'line',
         selectionHighlight: true,
+        occurrencesHighlight: 'singleFile', // Enable selection highlighting
         contextmenu: true,
         selectOnLineNumbers: true,
         folding: true,
@@ -272,11 +271,16 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
             '.monaco-editor .margin-view-zones'
           ];
           
+          // Selection highlight colors for theme
+          const selectionBgColor = theme === 'dark' ? '#264f78' : '#add6ff';
+          const inactiveSelectionBgColor = theme === 'dark' ? '#3a3d41' : '#e5e5e5';
+          
           monacoElements.forEach(selector => {
             const elements = editorDom.querySelectorAll(selector);
             elements.forEach(el => {
-              (el as HTMLElement).style.backgroundColor = bgColor;
-              (el as HTMLElement).style.color = textColor;
+              const element = el as HTMLElement;
+              element.style.backgroundColor = bgColor;
+              element.style.color = textColor;
             });
           });
           
@@ -288,9 +292,34 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
             child.style.color = textColor;
           }
           
+          // Add selection highlight styles via CSS
+          const styleId = 'monaco-selection-styles';
+          let styleElement = document.getElementById(styleId) as HTMLStyleElement;
+          if (!styleElement) {
+            styleElement = document.createElement('style');
+            styleElement.id = styleId;
+            document.head.appendChild(styleElement);
+          }
+          
+          styleElement.textContent = `
+            .monaco-editor .selected-text, 
+            .monaco-editor .view-line .mtk.selected {
+              background-color: ${selectionBgColor} !important;
+            }
+            .monaco-editor.inactive .selected-text,
+            .monaco-editor.inactive .view-line .mtk.selected {
+              background-color: ${inactiveSelectionBgColor} !important;
+            }
+            .monaco-editor .margin {
+              border-right: 1px solid ${theme === 'dark' ? '#333' : '#ddd'} !important;
+            }
+          `;
+          
           console.log('Monaco Editor DOM styles applied to all elements:', { 
             backgroundColor: bgColor, 
             color: textColor,
+            selectionBgColor,
+            inactiveSelectionBgColor,
             elementsFound: monacoElements.length
           });
         }
@@ -306,7 +335,7 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
     if (editorRef.current && isInitialized) {
       editorRef.current.updateOptions({ readOnly: false }); // 常に編集可能
     }
-  }, [readOnly, isInitialized]);
+  }, [isInitialized]);
 
   // Resize handling - only window resize, no ResizeObserver to prevent loops
   useEffect(() => {
@@ -323,7 +352,7 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
         height: typeof height === 'string' ? height : `${height}px`,
         minHeight: '200px',
         maxHeight: typeof height === 'string' ? height : `${height}px`, // Prevent infinite growth
-        border: '1px solid #ddd',
+        border: theme === 'dark' ? '1px solid #333' : '1px solid #ddd', // Dark border for dark theme
         borderRadius: '4px',
         overflow: 'hidden', // Monaco handles its own scrolling
         display: 'flex',

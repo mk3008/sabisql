@@ -34,3 +34,19 @@ declare module '*?worker&inline' {
   };
   export default workerConstructor;
 }
+// Electron API extension for cross-platform compatibility
+interface ElectronAPI {
+  isElectron?: boolean;
+  getVersion?(): string;
+  readFile?(filepath: string): Promise<string>;
+  writeFile?(filepath: string, content: string): Promise<void>;
+  showOpenDialog?(): Promise<{ canceled: boolean; filePaths: string[] }>;
+  showSaveDialog?(): Promise<{ canceled: boolean; filePath: string }>;
+}
+
+// Extend Window interface to include electronAPI
+declare global {
+  interface Window {
+    electronAPI?: ElectronAPI;
+  }
+}

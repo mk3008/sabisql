@@ -48,6 +48,8 @@
     "node_modules", 
     "dist", 
     "src_githubpages", 
-    "tests"
+    "tests",
+    "src/ui/components/MonacoEditor.tsx",
+    "src/ui/components/SimpleMonacoEditor.tsx"
   ]
 }

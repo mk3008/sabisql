@@ -63,7 +63,7 @@ const loadFallback = async (): Promise<StoredConnectionData> => {
   const parsed = JSON.parse(data);
   
   // Transform dates
-  const connections = parsed.connections.map((conn: any) => ({
+  const connections = parsed.connections.map((conn: ConnectionSummary & { createdAt: string; lastUsed: string }) => ({
     ...conn,
     createdAt: new Date(conn.createdAt),
     lastUsed: new Date(conn.lastUsed)
@@ -150,7 +150,7 @@ export const getConnection = async (
       // Fallback: load from file
       const data = await loadFallback();
       const connection = data.connections.find(conn => conn.id === connectionId);
-      return connection ? (connection as any) : null;
+      return connection ? connection as ConnectionConfig : null;
     }
     
   } catch (error) {
@@ -165,14 +165,16 @@ export const listConnections = async (): Promise<readonly ConnectionSummary[]> =
     
     const data = await getStoredConnectionsData();
     return data.connections.map(conn => ({
-      ...conn,
-      // Remove password from summary if it exists (fallback mode)
-      password: undefined
-    } as any)).filter((conn: any) => {
-      // Filter out password property
-      delete conn.password;
-      return true;
-    });
+      id: conn.id,
+      name: conn.name,
+      host: conn.host,
+      port: conn.port,
+      database: conn.database,
+      user: conn.user,
+      ssl: conn.ssl,
+      createdAt: conn.createdAt,
+      lastUsed: conn.lastUsed
+    } as ConnectionSummary));
   } catch (error) {
     throw new Error(`Failed to list connections: ${(error as Error).message}`);
   }
@@ -193,7 +195,7 @@ const getStoredConnectionsData = async (): Promise<StoredConnectionData> => {
       const parsed = JSON.parse(storedData);
       
       // Validate and transform dates
-      const connections = parsed.connections.map((conn: any) => ({
+      const connections = parsed.connections.map((conn: ConnectionSummary & { createdAt: string; lastUsed: string }) => ({
         ...conn,
         createdAt: new Date(conn.createdAt),
         lastUsed: new Date(conn.lastUsed)

@@ -9,7 +9,7 @@ import { SelectQueryParser, SqlFormatter, DynamicQueryBuilder } from 'rawsql-ts'
 
 export interface QueryExecutionResult {
   readonly success: boolean;
-  readonly rows?: readonly Record<string, any>[];
+  readonly rows?: readonly Record<string, unknown>[];
   readonly rowCount: number;
   readonly columns?: readonly ColumnInfo[];
   readonly executionTime: number;
@@ -324,9 +324,9 @@ function applyRowLimitWithRawSqlTs(sql: string, maxRows: number): string {
       const builder = new DynamicQueryBuilder();
       
       // Check if the builder has a method to add LIMIT clause
-      if (typeof (builder as any).addLimit === 'function') {
-        const limitedQuery = (builder as any).addLimit(sql, maxRows);
-        return typeof limitedQuery === 'string' ? limitedQuery : limitedQuery.toSqlString();
+      if (typeof (builder as unknown as { addLimit?: (sql: string, maxRows: number) => unknown }).addLimit === 'function') {
+        const limitedQuery = (builder as unknown as { addLimit: (sql: string, maxRows: number) => unknown }).addLimit(sql, maxRows);
+        return typeof limitedQuery === "string" ? limitedQuery : (limitedQuery as { toSqlString: () => string }).toSqlString();
       }
     } catch (builderError) {
       console.warn('DynamicQueryBuilder LIMIT approach failed:', builderError);
@@ -335,7 +335,7 @@ function applyRowLimitWithRawSqlTs(sql: string, maxRows: number): string {
     // Try to directly modify the simple query's limitClause if it's mutable
     try {
       // Attempt to set limitClause directly on the simpleQuery object
-      const mutableSimpleQuery = simpleQuery as any;
+      const mutableSimpleQuery = simpleQuery as { limitClause?: unknown };
       
       // Save original limitClause in case we need to restore it
       const originalLimitClause = mutableSimpleQuery.limitClause;

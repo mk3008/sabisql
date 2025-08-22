@@ -1,20 +1,20 @@
 {
   "name": "sabisql",
-  "version": "1.0.0-beta.1",
+  "version": "0.1.0",
   "description": "PostgreSQL-based SQL editor with advanced query management",
   "main": "dist/cli/index.js",
+  "homepage": "./",
   "bin": {
     "sabisql": "dist/cli/index.js"
   },
   "scripts": {
-    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
-    "dev:frontend": "vite",
-    "dev:backend": "ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts server",
+    "dev": "SKIP_KEYTAR=true ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts server --open-browser",
+    "dev:backend": "SKIP_KEYTAR=true ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts server",
+    "dev:frontend": "wait-on http://localhost:3013/api/connections/list && vite",
+    "dev:separate": "concurrently --kill-others --success first \"npm run dev:backend\" \"npm run dev:frontend\"",
     "build": "npm run build:frontend && npm run build:backend",
     "build:frontend": "tsc --noEmit && vite build",
     "build:backend": "tsc --project tsconfig.backend.json && tsc-alias -p tsconfig.backend.json",
-    "preview": "vite preview",
-    "prod": "npm run build && node dist/cli/index.js server",
     "start": "node dist/cli/index.js server",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -29,9 +29,9 @@
     "ci:essential": "npm run type-check && npm run lint",
     "ci:check": "npm run ci:essential && npm run test",
     "ci:full": "npm run ci:check && npm run build",
-    "config:show": "ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts config show",
-    "config:init": "ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts config init",
-    "config:validate": "ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts config validate"
+    "config:show": "SKIP_KEYTAR=true ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts config show",
+    "config:init": "SKIP_KEYTAR=true ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts config init",
+    "config:validate": "SKIP_KEYTAR=true ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts config validate"
   },
   "keywords": [
     "sql",
@@ -80,7 +80,8 @@
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.0.0",
     "vite": "^5.0.8",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "wait-on": "^8.0.4"
   },
   "engines": {
     "node": ">=18.0.0"

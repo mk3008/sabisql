@@ -3,7 +3,7 @@
  * Combines Monaco Editor with SQL-specific features
  */
 
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { StableMonacoEditor } from './StableMonacoEditor';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon, IconName } from './icons/VscIcon';
@@ -42,10 +42,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   onSaveFile,
   isExecuting = false,
   // theme will be determined by useTheme hook
-  readOnly = false,
   showToolbar = true,
-  showLineNumbers = true,
-  fontSize = 14,
   height = 400
 }) => {
   const { theme } = useTheme();
@@ -225,7 +222,6 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             });
             return monacoTheme;
           })()}
-          readOnly={false}
           height={
             typeof height === 'string' 
               ? height 

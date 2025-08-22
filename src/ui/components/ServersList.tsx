@@ -10,6 +10,7 @@ import './icons/VscIcon.css';
 import { ConnectionConfig, ConnectionSummary } from '@core/entities/connection';
 import { AddServerForm } from './AddServerForm';
 import { ContextMenu, ContextMenuItem } from './ContextMenu';
+import { apiCall } from '../utils/api';
 
 export interface ServersListProps {
   readonly onConnect?: (config: ConnectionConfig) => Promise<void>;
@@ -44,20 +45,27 @@ export const ServersList: React.FC<ServersListProps> = ({
     server: null
   });
 
-  // Load servers list
+  // Load servers list with robust error handling
   const loadServers = useCallback(async () => {
     try {
       setIsLoading(true);
-      const response = await fetch('/api/connections/list');
-      const result = await response.json();
+      interface ApiResponse {
+        success: boolean;
+        connections?: ConnectionSummary[];
+        error?: string;
+      }
+      const result = await apiCall<ApiResponse>('/api/connections/list', {}, { maxRetries: 3 });
       
       if (result.success) {
         setServers(result.connections || []);
+        setError(null); // Clear any previous errors
       } else {
         throw new Error(result.error || 'Failed to load servers');
       }
     } catch (err) {
+      console.error('Failed to load servers:', err);
       setError((err as Error).message);
+      setServers([]); // Reset servers on error
     } finally {
       setIsLoading(false);
     }

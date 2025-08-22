@@ -5,6 +5,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import * as net from 'net';
 
 export interface AppConfig {
   readonly server: {
@@ -29,8 +30,41 @@ export interface RuntimeConfig extends AppConfig {
   readonly isProduction: boolean;
 }
 
+/**
+ * Find an available port starting from a given port number
+ */
+export async function findAvailablePort(startPort: number = 3000, maxAttempts: number = 100): Promise<number> {
+  for (let port = startPort; port < startPort + maxAttempts; port++) {
+    if (await isPortAvailable(port)) {
+      return port;
+    }
+  }
+  throw new Error(`No available port found in range ${startPort}-${startPort + maxAttempts}`);
+}
+
+/**
+ * Check if a port is available
+ */
+export function isPortAvailable(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    
+    server.listen(port, () => {
+      server.once('close', () => {
+        resolve(true);
+      });
+      server.close();
+    });
+    
+    server.on('error', () => {
+      resolve(false);
+    });
+  });
+}
+
 class ConfigManager {
   private config: AppConfig | null = null;
+  private actualServerPort: number | null = null;
   private readonly configPaths = [
     // User-specific config (highest priority)
     path.join(process.cwd(), 'sabisql.config.json'),
@@ -114,7 +148,46 @@ class ConfigManager {
   public getServerConfig() {
     const config = this.loadConfig();
     return {
-      port: config.server.port,
+      port: this.actualServerPort || config.server.port,
+      host: config.server.host,
+      workspacePath: path.resolve(config.workspace.path)
+    };
+  }
+
+  /**
+   * Get server configuration with dynamic port allocation
+   */
+  public async getServerConfigAsync() {
+    const config = this.loadConfig();
+    
+    // If we already found an available port, use it
+    if (this.actualServerPort) {
+      return {
+        port: this.actualServerPort,
+        host: config.server.host,
+        workspacePath: path.resolve(config.workspace.path)
+      };
+    }
+
+    // Try the configured port first
+    const preferredPort = config.server.port;
+    
+    try {
+      if (await isPortAvailable(preferredPort)) {
+        this.actualServerPort = preferredPort;
+        console.log(`✅ Using configured port: ${preferredPort}`);
+      } else {
+        console.warn(`⚠️  Configured port ${preferredPort} is in use, finding alternative...`);
+        this.actualServerPort = await findAvailablePort(preferredPort);
+        console.log(`✅ Using available port: ${this.actualServerPort}`);
+      }
+    } catch (error) {
+      console.error('❌ Failed to find available port, using configured port:', error);
+      this.actualServerPort = preferredPort;
+    }
+
+    return {
+      port: this.actualServerPort,
       host: config.server.host,
       workspacePath: path.resolve(config.workspace.path)
     };
@@ -184,4 +257,7 @@ export const configManager = new ConfigManager();
 // Convenience exports
 export const getConfig = () => configManager.getRuntimeConfig();
 export const getServerConfig = () => configManager.getServerConfig();
+export const getServerConfigAsync = () => configManager.getServerConfigAsync();
 export const getProxyTarget = () => configManager.getProxyTarget();
+
+// Utility exports are now direct function exports above
