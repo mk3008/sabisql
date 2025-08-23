@@ -3,7 +3,7 @@
  * Root component that orchestrates the SQL Editor interface
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { VscIcon } from './icons/VscIcon';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { TabControlPanel } from './TabControlPanel';
@@ -281,10 +281,50 @@ const AppContent: React.FC = () => {
   // Panel toggle handlers
   const handleLeftPanelToggle = useCallback(() => {
     setLeftPanelVisible(prev => !prev);
+    // Force Monaco Editor layout update after panel open/close
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('monaco-force-layout'));
+    }, 100); // Small delay for DOM layout to complete
   }, []);
 
   const handleRightPanelToggle = useCallback(() => {
     setRightPanelVisible(prev => !prev);
+    // Force Monaco Editor layout update after panel open/close
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('monaco-force-layout'));
+    }, 100); // Small delay for DOM layout to complete
+  }, []);
+
+  // Window resize handling for Monaco Editor layout updates
+  useEffect(() => {
+    const handleWindowResize = () => {
+      // Debounced layout update for window resize events
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('monaco-force-layout'));
+      }, 150); // Slightly longer delay for window resize
+    };
+
+    const handleFullscreenChange = () => {
+      // Handle F11 fullscreen toggle
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('monaco-force-layout'));
+      }, 200); // Longer delay for fullscreen transition
+    };
+
+    // Add window resize listener
+    window.addEventListener('resize', handleWindowResize);
+    
+    // Add fullscreen change listener (F11 support)
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange); // Safari
+    document.addEventListener('mozfullscreenchange', handleFullscreenChange); // Firefox
+    
+    return () => {
+      window.removeEventListener('resize', handleWindowResize);
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('mozfullscreenchange', handleFullscreenChange);
+    };
   }, []);
 
   const appStyles = {

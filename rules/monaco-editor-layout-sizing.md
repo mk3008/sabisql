@@ -2,37 +2,25 @@
 
 Critical rules for preventing Monaco Editor layout issues, infinite loops, and sizing problems.
 
-## Layout Issues Overview (CRITICAL)
-**Why**: Monaco Editor layout issues cause infinite loops, unwanted scrollbars, and excessive blank space
-**How**: Follow strict patterns for container layout, sizing configuration, and manual layout management
-
 ## Container Layout Pattern
 **Why**: Percentage-based flex with Monaco causes sizing issues and infinite layout loops
-**How**: Use auto-sizing with defined minimums and maximums, never percentage-based flex
+**How**: Use auto-sizing with defined minimums/maximums, never percentage-based flex
 
 ```tsx
-// Parent container - NEVER use percentage-based flex with Monaco
+// Standard container - auto-size with constraints
 <div style={{ 
-  flex: '0 0 auto', // Auto-size based on content, not percentage
-  minHeight: '250px', // Set reasonable minimum for editing
-  maxHeight: '40vh', // Limit maximum to prevent excessive space
-  // DO NOT set fixed height unless absolutely necessary
+  flex: '0 0 auto',
+  minHeight: '250px',
+  maxHeight: '40vh', // Remove in resizable panels
   display: 'flex', 
   flexDirection: 'column',
   overflow: 'hidden'
 }}>
-```
 
-### Resizable Panel Integration
-**Why**: In vertical resizable panels, Monaco Editor needs to fill allocated space without constraints
-**How**: Override maxHeight when Monaco is in a resizable panel context
-
-```tsx
-// For Monaco within VerticalResizablePanel - allow full height usage
+// In VerticalResizablePanel - fill allocated space
 <div style={{ 
-  height: '100%', // Take full container height within resizable panel
+  height: '100%',
   width: '100%',
-  // Remove maxHeight constraint when in resizable context
   display: 'flex', 
   flexDirection: 'column',
   overflow: 'hidden'
@@ -40,89 +28,108 @@ Critical rules for preventing Monaco Editor layout issues, infinite loops, and s
 ```
 
 ## Monaco Editor Configuration
-**Why**: Default Monaco settings can cause infinite resize loops and scrolling issues
-**How**: Use manual layout control and specific scrollbar settings
+**Why**: Default Monaco settings cause infinite resize loops and scrolling issues
+**How**: Use manual layout control and proper scrollbar settings
 
 ```tsx
-// Monaco options - prevent infinite loops
 {
   automaticLayout: false, // CRITICAL: Manual layout only
-  scrollbar: {
-    horizontal: 'auto', // Enable when needed
-    vertical: 'auto',   // Enable when needed
-    horizontalScrollbarSize: 10,
-    verticalScrollbarSize: 10
-  },
-  scrollBeyondLastLine: false, // Prevent excessive bottom space
+  scrollbar: { horizontal: 'auto', vertical: 'auto' },
+  scrollBeyondLastLine: false,
   wordWrap: 'on'
 }
 ```
 
-## Manual Layout Function
-**Why**: Automatic layout can cause infinite loops; manual layout provides reliable sizing control
-**How**: Create layout function using getBoundingClientRect for accurate dimensions
+## Manual Layout Implementation
+**Why**: Automatic layout causes infinite loops; manual layout provides reliable control
+**How**: Use getBoundingClientRect for accurate dimensions and custom event coordination
 
 ```tsx
 const layoutEditor = useCallback(() => {
   if (editorRef.current && containerRef.current) {
-    const containerRect = containerRef.current.getBoundingClientRect();
-    const editorWidth = containerRect.width || 800;
-    const editorHeight = Math.max(containerRect.height || 200, 100);
-    
+    const rect = containerRef.current.getBoundingClientRect();
     editorRef.current.layout({
-      width: editorWidth,
-      height: editorHeight
+      width: rect.width || 800,
+      height: Math.max(rect.height || 200, 100)
     });
   }
-}, [height]);
+}, []);
+
+// Global layout trigger system
+const triggerMonacoLayout = () => {
+  window.dispatchEvent(new CustomEvent('monaco-force-layout'));
+};
+
+useEffect(() => {
+  const handleForceLayout = () => setTimeout(layoutEditor, 50);
+  window.addEventListener('monaco-force-layout', handleForceLayout);
+  return () => window.removeEventListener('monaco-force-layout', handleForceLayout);
+}, [layoutEditor]);
 ```
 
-## Common Layout Issues & Solutions
-**Why**: These are the most frequent layout problems that break Monaco Editor functionality
-**How**: Apply these specific solutions for each issue type
+## Resize Event Handling
+**Why**: Monaco Editor needs layout updates for all resize scenarios
+**How**: Implement unified event system with appropriate timing delays
 
-- **Infinite growing height**: Use `getBoundingClientRect()`, avoid ResizeObserver loops
-- **Excessive blank space**: Remove fixed height, use `minHeight` instead
+```tsx
+// Resize event handlers with optimal timing
+useEffect(() => {
+  const handleWindowResize = () => setTimeout(() => triggerMonacoLayout(), 150);
+  const handleFullscreen = () => setTimeout(() => triggerMonacoLayout(), 200);
+  
+  window.addEventListener('resize', handleWindowResize);
+  document.addEventListener('fullscreenchange', handleFullscreen);
+  
+  return () => {
+    window.removeEventListener('resize', handleWindowResize);
+    document.removeEventListener('fullscreenchange', handleFullscreen);
+  };
+}, []);
+
+// Panel resize handlers
+const handlePanelResize = useCallback(() => {
+  setTimeout(() => triggerMonacoLayout(), 50); // Panel drag
+}, []);
+
+const handlePanelToggle = useCallback(() => {
+  setTimeout(() => triggerMonacoLayout(), 100); // Panel open/close
+}, []);
+```
+
+## Common Issues & Solutions
+**Why**: Quick reference for frequent Monaco layout problems
+**How**: Apply these specific fixes
+
+- **Infinite height growth**: Use `getBoundingClientRect()`, avoid ResizeObserver loops
+- **Excessive blank space**: Use `minHeight` instead of fixed height
 - **Missing scrollbars**: Set scrollbar to 'auto', not 'visible'
-- **Layout not updating**: Call `layout()` manually after container changes
+- **Layout not updating**: Trigger `layout()` after container changes
 
-## Layout Debugging Method
-**Why**: Visual debugging helps identify which container is causing layout problems and invisible resizer issues
-**How**: Add temporary background colors to isolate problem areas and enhance resizer visibility
+## Layout Debugging
+**Why**: Quickly identify layout problems and invisible resizers
+**How**: Use color-coded debugging system
 
-### Debug Color System
 ```tsx
-// Standard debug colors for layout troubleshooting
-style={{ backgroundColor: '#ffcccc' }} // Red: Main containers (VerticalResizablePanel)
-style={{ backgroundColor: '#ffffcc' }} // Yellow: Editor wrappers/top panels
-style={{ backgroundColor: '#ccccff' }} // Blue: Bottom panels/content areas
-style={{ backgroundColor: '#ccffcc' }} // Green: Results components
+// Debug colors for layout isolation
+style={{ backgroundColor: '#ffcccc' }} // Red: Main containers
+style={{ backgroundColor: '#ffffcc' }} // Yellow: Editor wrappers
 style={{ backgroundColor: '#ff6b6b' }} // Bright red: Resizers/splitters
-```
 
-### Resizer Visibility Enhancement
-**Why**: Default theme colors make vertical/horizontal splitters nearly invisible
-**How**: Apply bright colors and ensure proper z-index for splitter debugging
-
-```tsx
-// Enhanced resizer debugging styles
+// Enhanced resizer visibility
 {
-  backgroundColor: '#ff6b6b', // Bright red for maximum visibility
-  height: '8px', // For horizontal splitters
-  width: '8px',  // For vertical splitters
+  backgroundColor: '#ff6b6b',
+  height: '8px', width: '8px',
   cursor: 'row-resize', // or 'col-resize'
-  zIndex: 99999, // Ensure above other elements
+  zIndex: 99999
 }
 ```
 
-## Layout Testing Validation
-**Why**: Ensure layout behaves correctly across different scenarios
-**How**: Verify these layout behaviors work properly
-- [ ] No excessive blank space between panels
-- [ ] Scrollbars appear when needed
-- [ ] No infinite layout loops
-- [ ] Editor state preserved across tabs
-- [ ] Layout updates correctly on container resize
-- [ ] Vertical resizer clearly visible (bright red in debug mode)
-- [ ] Monaco Editor fills allocated panel height without constraints
-- [ ] Resizing works smoothly between editor and results panels
+## Critical Validation Checklist
+**Why**: Ensure all resize scenarios work correctly
+**How**: Test these core behaviors
+
+- [ ] Panel splitter drag updates Monaco layout (50ms delay)
+- [ ] Panel open/close triggers layout update (100ms delay)
+- [ ] Window resize/F11/F12 updates layout (150-200ms delay)
+- [ ] No infinite layout loops or excessive blank space
+- [ ] Scrollbars appear when needed, resizers are visible
