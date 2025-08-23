@@ -3,11 +3,17 @@
  * Handles storage and retrieval of database connection credentials
  */
 
-import * as keytar from 'keytar';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { ConnectionConfig, ConnectionSummary, toSummary } from '@core/entities/connection';
+
+// Dynamic keytar import interface
+interface KeytarModule {
+  setPassword(service: string, account: string, password: string): Promise<void>;
+  getPassword(service: string, account: string): Promise<string | null>;
+  deletePassword(service: string, account: string): Promise<boolean>;
+}
 
 const SERVICE_NAME = 'sabisql';
 const CONNECTIONS_KEY = 'saved-connections';
@@ -18,10 +24,28 @@ const FALLBACK_FILE = path.join(FALLBACK_DIR, 'connections.json');
 
 // Check if keyring is available
 let useKeyring = true;
+let keytar: KeytarModule | null = null;
+
+// Dynamic keytar loading
+const loadKeytar = async (): Promise<KeytarModule | null> => {
+  if (process.env.SKIP_KEYTAR === 'true') {
+    console.log('SKIP_KEYTAR is set, using fallback storage only');
+    return null;
+  }
+  
+  try {
+    const keytarModule = await import('keytar');
+    return keytarModule.default || keytarModule;
+  } catch (error) {
+    console.warn('keytar not available, using fallback storage:', (error as Error).message);
+    return null;
+  }
+};
 
 // Test keyring availability on first use
 const testKeyring = async (): Promise<boolean> => {
   try {
+    if (!keytar) return false;
     await keytar.setPassword(SERVICE_NAME, 'test', 'test');
     await keytar.deletePassword(SERVICE_NAME, 'test');
     return true;
@@ -42,7 +66,8 @@ interface StoredConnectionData {
 // Ensure keyring availability is checked
 const ensureKeyringCheck = async (): Promise<void> => {
   if (!keyringChecked) {
-    useKeyring = await testKeyring();
+    keytar = await loadKeytar();
+    useKeyring = keytar !== null && await testKeyring();
     keyringChecked = true;
   }
 };
@@ -87,7 +112,7 @@ export const saveConnection = async (config: ConnectionConfig): Promise<void> =>
     const newConnection = toSummary(config);
     const updatedConnections = [...existingConnections, newConnection];
     
-    if (useKeyring) {
+    if (useKeyring && keytar) {
       // Save password in OS keyring
       const passwordKey = `${SERVICE_NAME}:${config.id}:password`;
       await keytar.setPassword(SERVICE_NAME, passwordKey, config.password);
@@ -123,7 +148,7 @@ export const getConnection = async (
   try {
     await ensureKeyringCheck();
     
-    if (useKeyring) {
+    if (useKeyring && keytar) {
       const data = await getStoredConnectionsData();
       const summary = data.connections.find(conn => conn.id === connectionId);
       
@@ -185,7 +210,7 @@ const getStoredConnectionsData = async (): Promise<StoredConnectionData> => {
   try {
     await ensureKeyringCheck();
     
-    if (useKeyring) {
+    if (useKeyring && keytar) {
       const storedData = await keytar.getPassword(SERVICE_NAME, CONNECTIONS_KEY);
       
       if (!storedData) {
