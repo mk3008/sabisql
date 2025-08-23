@@ -3,8 +3,8 @@
  * Combines Monaco Editor with SQL-specific features
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
-import { StableMonacoEditor } from './StableMonacoEditor';
+import { useState, useCallback, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
+import { StableMonacoEditor, StableMonacoEditorRef } from './StableMonacoEditor';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon, IconName } from './icons/VscIcon';
 import './icons/VscIcon.css';
@@ -25,6 +25,10 @@ export interface SqlEditorProps {
   readonly height?: number | string;
 }
 
+export interface SqlEditorRef {
+  layout: () => void;
+}
+
 interface EditorAction {
   readonly id: string;
   readonly label: string;
@@ -33,7 +37,7 @@ interface EditorAction {
   readonly disabled?: boolean;
 }
 
-export const SqlEditor: React.FC<SqlEditorProps> = ({
+export const SqlEditor = forwardRef<SqlEditorRef, SqlEditorProps>(({
   initialValue = '',
   value,
   onChange,
@@ -44,11 +48,17 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   // theme will be determined by useTheme hook
   showToolbar = true,
   height = 400
-}) => {
+}, ref) => {
   const { theme } = useTheme();
   const [sqlContent, setSqlContent] = useState(value ?? initialValue);
   const [isFormatting, setIsFormatting] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const editorRef = useRef<StableMonacoEditorRef>(null);
+
+  // Expose layout function to parent
+  useImperativeHandle(ref, () => ({
+    layout: () => editorRef.current?.layout()
+  }), []);
 
   // Update content when external value changes
   useEffect(() => {
@@ -144,7 +154,13 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   }, [sqlContent, handleExecute, handleFormat, handleSave]);
 
   return (
-    <div className="sql-editor" style={{ display: 'flex', flexDirection: 'column' /* DEBUG background removed */ }}>
+    <div className="sql-editor" style={{ 
+      display: 'flex', 
+      flexDirection: 'column',
+      height: '100%', // Ensure full height
+      overflow: 'hidden', // Prevent scrolling within editor
+      position: 'relative' // Establish positioning context
+    }}>
       {showToolbar && (
         <div 
           className="sql-editor-toolbar"
@@ -209,8 +225,13 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         </div>
       )}
       
-      <div className="sql-editor-content" onClick={handleFocus} style={{ /* DEBUG background removed */ }}>
+      <div className="sql-editor-content" onClick={handleFocus} style={{
+        flex: 1, // Take remaining space
+        overflow: 'hidden', // Let Monaco handle its own scrolling
+        position: 'relative' // Positioning context
+      }}>
         <StableMonacoEditor
+          ref={editorRef}
           value={sqlContent}
           onChange={handleContentChange}
           onExecute={handleExecute}
@@ -244,7 +265,9 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             justifyContent: 'center',
             fontSize: '14px',
             fontWeight: 'medium',
-            color: theme.colors.text
+            color: theme.colors.text,
+            zIndex: 10, // Above editor content but below modal/resizer
+            pointerEvents: 'none' // Allow clicks through when not needed
           }}
         >
           <VscIcon name="loading" size={16} className="vsc-icon--loading" style={{ marginRight: '8px' }} />
@@ -253,4 +276,4 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
       )}
     </div>
   );
-};
+});

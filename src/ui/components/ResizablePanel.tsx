@@ -35,11 +35,16 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
   const startWidthRef = useRef(0);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    console.log('ResizablePanel: handleMouseDown - drag started', {
+      clientX: e.clientX,
+      width: width,
+      position: position
+    });
     e.preventDefault();
     setIsResizing(true);
     startXRef.current = e.clientX;
     startWidthRef.current = width;
-  }, [width]);
+  }, [width, position]);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (!isResizing) return;
@@ -53,11 +58,18 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
       maxWidth
     );
 
+    console.log('ResizablePanel: handleMouseMove - dragging', {
+      deltaX: deltaX,
+      position: position,
+      newWidth: newWidth
+    });
+
     setWidth(newWidth);
     onWidthChange?.(newWidth);
   }, [isResizing, position, minWidth, maxWidth, onWidthChange]);
 
   const handleMouseUp = useCallback(() => {
+    console.log('ResizablePanel: handleMouseUp - resize ended');
     setIsResizing(false);
   }, []);
 
@@ -82,7 +94,8 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
       minWidth: isCollapsed ? 0 : minWidth,
       maxWidth: isCollapsed ? 0 : maxWidth,
       transition: isCollapsed ? 'width 0.2s ease' : 'none',
-      overflow: 'hidden'
+      overflow: 'hidden',
+      position: 'relative' as const // Ensure proper positioning context
     },
     panel: {
       flex: 1,
@@ -92,16 +105,21 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
       borderLeft: position === 'right' ? `1px solid ${theme.colors.border}` : 'none',
       overflow: 'hidden',
       display: 'flex',
-      flexDirection: 'column' as const
+      flexDirection: 'column' as const,
+      position: 'relative' as const, // Ensure proper stacking context
+      zIndex: 1 // Below resizer
     },
     resizer: {
-      width: '4px',
+      width: '8px', // 大きくして確実にクリックできるように
       height: '100%',
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.border, // Normal border color
       cursor: 'col-resize',
       position: 'relative' as const,
-      zIndex: 10,
-      transition: 'background-color 0.2s ease'
+      zIndex: 1000, // 高いz-indexで確実に上に表示
+      transition: 'background-color 0.2s ease',
+      pointerEvents: 'all' as const, // Ensure events are captured
+      userSelect: 'none' as const, // Prevent text selection during drag
+      flexShrink: 0 // Prevent resizer from shrinking
     },
     resizerHover: {
       backgroundColor: theme.colors.primary + '40'
@@ -110,6 +128,7 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
       backgroundColor: theme.colors.primary
     }
   };
+
 
   if (isCollapsed) {
     return null;
@@ -132,11 +151,13 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
         }}
         onMouseDown={handleMouseDown}
         onMouseEnter={(e) => {
+          console.log('ResizablePanel: resizer mouse enter');
           if (!isResizing) {
             Object.assign(e.currentTarget.style, panelStyles.resizerHover);
           }
         }}
         onMouseLeave={(e) => {
+          console.log('ResizablePanel: resizer mouse leave');
           if (!isResizing) {
             e.currentTarget.style.backgroundColor = 'transparent';
           }

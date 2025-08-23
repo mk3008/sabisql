@@ -32,7 +32,7 @@ const loadDevConfig = () => {
 };
 
 // https://vitejs.dev/config/
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ mode }) => {
   const isDevelopment = mode === 'development';
   const devConfig = loadDevConfig();
   
@@ -67,7 +67,7 @@ export default defineConfig(({ command, mode }) => {
       minify: isDevelopment ? false : 'terser',
       terserOptions: {
         compress: {
-          drop_console: true,
+          drop_console: false, // 一時的に無効化 - console.logを保持
           drop_debugger: true,
         },
       },

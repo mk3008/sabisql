@@ -18,7 +18,7 @@ Focus EXCLUSIVELY on React components, hooks, styling, and UI behavior.
 ## Rule References
 - React patterns: See `rules/react-best-practices.md`
 - File size management: See `rules/file-size-limits.md` (React components max 300 lines)
-- Monaco Editor integration: See `rules/monaco-editor-rules.md`
+- Monaco Editor integration: See `rules/monaco-editor-rules.md` (overview with specialized sub-files)
 - Import conventions: See `rules/import-conventions.md` for ES6 module requirements
 - Development patterns: See `rules/development-patterns.md`
 

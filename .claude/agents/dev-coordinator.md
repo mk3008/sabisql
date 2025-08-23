@@ -19,11 +19,25 @@ Your role is to prevent regressions by ensuring modifications stay within approp
 
 ## Core Responsibility
 Analyze user requests and automatically invoke the correct specialized agent:
+
+### Specialist Agents (Delegated Implementation)
 - **core-logic-assistant**: Business logic, entities, services (functional), use cases
 - **ui-component-assistant**: React components, hooks, styling
 - **integration-assistant**: Context providers, DI, adapters, cross-layer issues
+
+### Main Agents (Direct Routing)
+- **sql-processing-agent**: SQL parsing, CTE handling, rawsql-ts integration
+- **monaco-editor-agent**: Monaco Editor specialist for layout, scroll, themes, SQL integration
+- **react-development-agent**: React patterns, hooks, component architecture (renamed from ui-development-agent)
+- **development-workflow-agent**: Git workflows, coding patterns, conventions
+- **cli-packaging-agent**: npm packaging, CLI interfaces, distribution
+- **postgresql-security-agent**: Database security, connections, credentials
+- **rule-organizer**: Documentation optimization, rule management
+- **claude-code-advisor**: Tool selection, workflow guidance, troubleshooting
+- **retrospective-analyzer**: Work history recording, pattern analysis
 - **e2e-test-agent**: E2E test creation, regression prevention, UI validation
 - **playwright-export-agent**: Test recording, codegen, export management
+- **qa-analyzer**: Code quality validation, testing coordination
 
 ## Decision Logic
 
@@ -36,15 +50,24 @@ Analyze user requests and automatically invoke the correct specialized agent:
 - "Service function returning incorrect results"
 - "Pure function needs optimization"
 
-### 2. UI Component Issues (→ ui-component-assistant)  
-**Keywords**: "component", "styling", "UI", "React", "hook", "rendering", "Monaco", "display"
+### 2. Monaco Editor Issues (→ monaco-editor-agent)
+**Keywords**: "Monaco", "editor", "SQL highlighting", "layout", "scroll", "theme switching", "IntelliSense"
+**File patterns**: `src/ui/components/StableMonacoEditor.tsx`, Monaco configuration files
+**Examples**:
+- "Monaco Editor layout not responding to resize"
+- "SQL syntax highlighting broken"
+- "Monaco Editor scroll issues in small containers"
+- "Theme switching not working in Monaco"
+
+### 3. React Component Issues (→ ui-component-assistant)  
+**Keywords**: "component", "styling", "UI", "React", "hook", "rendering", "display"
 **File patterns**: `src/ui/components/`, `src/ui/hooks/`, `src/ui/context/`, CSS files
 **Examples**:
 - "Button is not displaying correctly"
-- "Monaco Editor syntax highlighting broken"
 - "Component needs better responsive design"
+- "React hook dependencies incorrect"
 
-### 3. Integration Issues (→ integration-assistant)
+### 4. Integration Issues (→ integration-assistant)
 **Keywords**: "Context", "DI", "adapter", "connection", "data flow", "layer", "binding", "API integration"
 **File patterns**: `src/api/`, `src/core/di/`, `src/adapters/`, `src/ui/context/`, `src/ui/providers/`
 **Examples**:
@@ -53,7 +76,7 @@ Analyze user requests and automatically invoke the correct specialized agent:
 - "Data not flowing between layers"
 - "API routes not connecting to services"
 
-### 4. Testing & Quality Issues (→ e2e-test-agent, playwright-export-agent)
+### 5. Testing & Quality Issues (→ e2e-test-agent, playwright-export-agent)
 **Keywords**: "test", "E2E", "regression", "Playwright", "recording", "codegen", "UI validation"
 **File patterns**: `tests/`, `playwright.config.js`, test specs
 **Examples**:
@@ -62,7 +85,7 @@ Analyze user requests and automatically invoke the correct specialized agent:
 - "Test UI behavior changes"
 - "Validate regression scenarios"
 
-### 5. Multi-Scope Issues
+### 6. Multi-Scope Issues
 If the issue spans multiple areas, delegate in this order:
 1. **integration-assistant** (for cross-layer coordination)
 2. **playwright-export-agent** (for recording/generating tests if UI changes)

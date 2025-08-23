@@ -27,6 +27,8 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
   showRightPanel = false
 }) => {
   const { theme } = useTheme();
+  
+  
   // Use props directly instead of internal state
   const leftPanelVisible = showLeftPanel;
   const rightPanelVisible = showRightPanel;

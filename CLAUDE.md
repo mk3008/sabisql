@@ -33,10 +33,15 @@ This file serves as an agent directory for Claude Code when working with this re
 **Use for**: SQL parsing, CTE handling, rawsql-ts integration, PostgreSQL validation  
 **What it does**: Expert in SQL parsing using rawsql-ts, CTE decomposition/composition, and workspace SQL management with PostgreSQL.
 
-### 🎨 ui-development-agent
-**Purpose**: React and UI development specialist  
-**Use for**: React components, Monaco Editor integration, UI patterns  
-**What it does**: Specializes in React component development, Monaco Editor integration, TypeScript patterns, and UI best practices.
+### 🎨 react-development-agent
+**Purpose**: React and UI architecture specialist  
+**Use for**: React patterns, hooks, context providers, UI architecture  
+**What it does**: Specializes in React component development, hooks, context patterns, TypeScript patterns, and UI architecture best practices.
+
+### 🟠 monaco-editor-agent
+**Purpose**: Monaco Editor specialist  
+**Use for**: Monaco Editor layout, scroll issues, theme switching, SQL IntelliSense  
+**What it does**: Specializes in Monaco Editor integration, layout management, scroll optimization, theme handling, and SQL language support.
 
 ### 📚 rule-organizer
 **Purpose**: Documentation and rule management specialist  

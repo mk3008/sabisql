@@ -69,7 +69,7 @@ npm run dev
 ### Key Technologies
 - **rawsql-ts** + **PostgreSQL**: SQL processing → See `rules/sql-processing-rules.md`
 - **node-postgres (pg)**: PostgreSQL connection management
-- **Monaco Editor**: SQL editing → See `rules/monaco-editor-rules.md`  
+- **Monaco Editor**: SQL editing → See `rules/monaco-editor-rules.md` (overview with specialized sub-files)  
 - **Express**: Local web server for UI
 - **Commander.js**: CLI argument parsing
 - **keytar**: OS keyring integration for secure credentials

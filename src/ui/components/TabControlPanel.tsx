@@ -6,9 +6,9 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon } from './icons/VscIcon';
-import { SqlEditor } from './SqlEditor';
+import { SqlEditor, SqlEditorRef } from './SqlEditor';
 import { QueryResults } from './QueryResults';
-// import { ResizablePanel } from './ResizablePanel';
+import { VerticalResizablePanel } from './VerticalResizablePanel';
 
 interface TabData {
   readonly id: string;
@@ -57,10 +57,11 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
   const [tabs, setTabs] = useState<TabData[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [editorContent, setEditorContent] = useState('-- Welcome to SabiSQL Editor\n-- Select a file from the sidebar or create a new one\n\nSELECT version();');
-  const [panelSizes] = useState([30, 70]); // Editor: 30%, Results: 70% - more space for results
+  const [editorHeight, setEditorHeight] = useState(40); // Editor: 40% of vertical space
   const tabsRef = useRef<TabData[]>([]);
   const lastFileSelectionRef = useRef<string | null>(null);
   const fileSelectionCountRef = useRef<number>(0);
+  const sqlEditorRef = useRef<SqlEditorRef>(null);
 
   // Sync tabs with ref
   useEffect(() => {
@@ -80,17 +81,14 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
           const content = await onFileContentLoad(selectedFile);
           const fileName = selectedFile.split('/').pop() || 'untitled.sql';
           
-          console.log('Processing file selection:', fileName, 'Count:', fileSelectionCountRef.current, 'Same file:', isSameFile, 'Current active tab:', activeTabId);
           
           // Check if tab already exists using ref
           const existingTab = tabsRef.current.find(tab => tab.filePath === selectedFile);
           if (existingTab) {
-            console.log('Tab already exists:', existingTab.id, existingTab.fileName);
             
             // For same file selection, always activate the tab even if it's already active
             // This handles the case where user clicks the same file to re-focus
             if (isSameFile && activeTabId === existingTab.id) {
-              console.log('Same file clicked, re-activating tab:', existingTab.id);
               // Force re-activation by briefly clearing then setting
               setActiveTabId(null);
               setTimeout(() => {
@@ -100,7 +98,6 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
               return;
             }
             
-            console.log('Activating existing tab:', existingTab.id);
             const contentToUse = existingTab.modified ? existingTab.content : content;
             
             // Update tab content if file was modified on disk and tab wasn't modified
@@ -115,7 +112,6 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
             setActiveTabId(existingTab.id);
             setEditorContent(contentToUse);
           } else {
-            console.log('Creating new tab for:', fileName);
             // Create new tab
             const newTab: TabData = {
               id: `tab_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
@@ -143,10 +139,8 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
 
   // Handle tab selection with debugging
   const handleTabSelect = useCallback((tabId: string) => {
-    console.log('Tab selection requested:', tabId);
     const tab = tabs.find(t => t.id === tabId);
     if (tab) {
-      console.log('Tab found, activating:', tab.fileName);
       setActiveTabId(tabId);
       setEditorContent(tab.content);
     } else {
@@ -161,7 +155,6 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
     }
     
     const tabToClose = tabs.find(tab => tab.id === tabId);
-    console.log('Closing tab:', tabToClose?.fileName, 'ID:', tabId);
     
     if (tabToClose?.modified) {
       if (!window.confirm(`${tabToClose.fileName} has unsaved changes. Close anyway?`)) {
@@ -180,7 +173,6 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
         const nextIndex = Math.max(0, closedTabIndex - 1);
         const nextTab = newTabs[nextIndex] || newTabs[0]; // Fallback to first tab
         
-        console.log('Selecting next tab after close:', nextTab.fileName, 'Index:', nextIndex);
         setActiveTabId(nextTab.id);
         setEditorContent(nextTab.content);
         
@@ -189,7 +181,6 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
           onSelectedFileChange(nextTab.filePath);
         }
       } else {
-        console.log('No tabs remaining, clearing selection');
         setActiveTabId(null);
         setEditorContent('-- No files open\n-- Select a file from the sidebar to begin');
         
@@ -214,6 +205,29 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
       ));
     }
   }, [activeTab, activeTabId]);
+
+  // Handle editor height changes
+  const handleEditorHeightChange = useCallback((height: number) => {
+    setEditorHeight(height);
+  }, []);
+
+  // Handle resize end - trigger Monaco layout update immediately
+  const handleResizeEnd = useCallback(() => {
+    //確実な実行確認：タイトルを変更  
+    document.title = `Resize End ${Date.now()}`;
+    
+    console.log('=== RESIZE END TRIGGERED ===');
+    console.log('Active tab:', activeTab?.fileName);
+    
+    // Call layout immediately - no delays
+    if (sqlEditorRef.current) {
+      console.log('Calling Monaco Editor layout...');
+      sqlEditorRef.current.layout();
+      console.log('Monaco Editor layout completed.');
+    } else {
+      console.warn('SQL Editor ref is not available');
+    }
+  }, [activeTab?.fileName]);
 
   // Handle save
   const handleSave = useCallback(async () => {
@@ -374,6 +388,7 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
 
       {/* Content */}
       <div style={styles.content}>
+        {/* Debug log to see which path is taken */}
         {tabs.length === 0 ? (
           <div style={styles.emptyState}>
             <VscIcon name="file" size={48} style={{ marginBottom: '16px', opacity: 0.5 }} />
@@ -383,24 +398,16 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
             </div>
           </div>
         ) : (
-          <div style={{ 
-            display: 'flex', 
-            flexDirection: 'column', 
-            height: '100%' 
-          }}>
-            {/* SQL Editor Panel - Content-based height */}
-            <div style={{ 
-              flex: '0 0 auto', // Auto-size based on content
-              minHeight: '250px', // Reasonable minimum for editing
-              maxHeight: '40vh', // Reasonable maximum height
-              // Remove fixed height to allow content-based sizing
-              display: 'flex', 
-              flexDirection: 'column',
-              borderBottom: `1px solid ${theme.colors.border}`,
-              overflow: 'hidden',
-              // backgroundColor: '#ffcccc' // DEBUG: Red background for SQL Editor Panel - REMOVED
-            }}>
+          <VerticalResizablePanel
+              defaultTopHeight={editorHeight}
+              minTopHeight={20}
+              maxTopHeight={80}
+              onHeightChange={handleEditorHeightChange}
+              onResizeEnd={handleResizeEnd}
+              className="debug-vertical-resizable-panel"
+            topPanel={
               <SqlEditor
+                ref={sqlEditorRef}
                 initialValue={editorContent}
                 value={editorContent}
                 onChange={handleEditorChange}
@@ -409,25 +416,16 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
                 onSaveFile={handleSave}
                 isExecuting={isExecuting}
                 readOnly={false}
-                height="250px" // Fixed smaller height instead of 100%
+                height="100%" // Full height within top panel container
               />
-            </div>
-
-            {/* Query Results Panel */}
-            <div style={{ 
-              flex: `1 1 ${panelSizes[1]}%`, 
-              minHeight: '150px',
-              display: 'flex', 
-              flexDirection: 'column',
-              overflow: 'hidden',
-              // backgroundColor: '#ccffcc' // DEBUG: Green background for Query Results Panel - REMOVED
-            }}>
+            }
+            bottomPanel={
               <QueryResults
                 results={queryResults ?? null}
                 isLoading={isExecuting}
               />
-            </div>
-          </div>
+            }
+          />
         )}
       </div>
     </div>

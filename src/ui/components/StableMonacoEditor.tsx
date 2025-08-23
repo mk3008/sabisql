@@ -3,7 +3,7 @@
  * Based on legacy implementation for stability
  */
 
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { useRef, useEffect, useState, useCallback, forwardRef, useImperativeHandle } from 'react';
 import * as monaco from 'monaco-editor';
 
 export interface StableMonacoEditorProps {
@@ -14,13 +14,17 @@ export interface StableMonacoEditorProps {
   height?: string | number;
 }
 
-export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
+export interface StableMonacoEditorRef {
+  layout: () => void;
+}
+
+export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonacoEditorProps>(({
   value,
   onChange,
   onExecute,
   theme = 'light',
   height = 400
-}) => {
+}, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -36,7 +40,6 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
     if (!containerRef.current || isInitialized) return;
 
     const initEditor = () => {
-      console.log('Creating stable Monaco Editor');
 
       // Disable automaticLayout for simple configuration
       const editor = monaco.editor.create(containerRef.current!, {
@@ -48,13 +51,20 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
         fontSize: 14,
         lineNumbers: 'on',
         minimap: { enabled: false },
-        scrollBeyondLastLine: false, // Minimal space after last line
+        scrollBeyondLastLine: true, // Allow scrolling beyond last line to ensure visibility
         wordWrap: 'on',
         scrollbar: {
           horizontal: 'auto', // Enable horizontal scroll (legacy)
-          vertical: 'auto',
+          vertical: 'visible', // Always show vertical scrollbar for consistency
           horizontalScrollbarSize: 10,
-          verticalScrollbarSize: 10
+          verticalScrollbarSize: 10,
+          alwaysConsumeMouseWheel: false, // Allow scrolling parent when at end
+          useShadows: false, // Improve scroll performance
+          verticalHasArrows: false, // Simplify scrollbar
+          horizontalHasArrows: false, // Simplify scrollbar
+          handleMouseWheel: true, // Ensure mouse wheel works
+          verticalSliderSize: 10, // Consistent scrollbar size
+          horizontalSliderSize: 10 // Consistent scrollbar size
         },
         tabSize: 2,
         insertSpaces: true,
@@ -66,8 +76,13 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
         contextmenu: true,
         selectOnLineNumbers: true,
         folding: true,
-        padding: { top: 0, bottom: 20 }, // Minimal bottom padding (2-3 lines)
-        fixedOverflowWidgets: true // Prevent overflow widget issues
+        padding: { top: 0, bottom: 0 }, // No bottom padding to avoid scroll issues
+        fixedOverflowWidgets: true, // Prevent overflow widget issues
+        overviewRulerLanes: 0, // Disable overview ruler to avoid scroll calculation issues
+        hideCursorInOverviewRuler: true, // Reduce scroll calculation complexity
+        overviewRulerBorder: false, // Simplify scroll area
+        revealHorizontalRightPadding: 0, // No extra padding affecting scroll
+        smoothScrolling: false // Disable smooth scrolling to avoid layout issues
       });
 
       editorRef.current = editor;
@@ -88,34 +103,11 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
         });
       }
 
-      // Initial layout with proper timing
-      setTimeout(() => {
-        layoutEditor();
-        
-        // Ensure theme is applied after initialization
-        const initialTheme = theme === 'dark' ? 'vs-dark' : 'vs';
-        monaco.editor.setTheme(initialTheme);
-        console.log('Monaco Editor initial theme set to:', initialTheme);
-        
-        // Force re-render the editor with new theme
-        setTimeout(() => {
-          editor.updateOptions({ theme: initialTheme });
-          console.log('Monaco Editor options updated with theme:', initialTheme);
-        }, 50);
-        
-        editor.focus();
-        console.log('Stable Monaco Editor initialized successfully');
-      }, 100);
-
-      // Additional layout confirmation after container is fully rendered
-      setTimeout(() => {
-        layoutEditor();
-      }, 300);
-
-      // Final layout check to ensure proper sizing
-      setTimeout(() => {
-        layoutEditor();
-      }, 800);
+      // Initial layout
+      layoutEditor();
+      
+      // Focus editor
+      editor.focus();
 
       setIsInitialized(true);
 
@@ -129,31 +121,81 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
     return initEditor();
   }, []); // Initialize once with no dependencies
 
-  // Manual layout function based on legacy implementation
+  // Manual layout function - simplified and optimized
   const layoutEditor = useCallback(() => {
+    
     if (editorRef.current && containerRef.current) {
-      // Get the editor wrapper element (following legacy pattern)
-      const containerRect = containerRef.current.getBoundingClientRect();
+      // Get the exact container dimensions
+      const rect = containerRef.current.getBoundingClientRect();
       
-      // Use legacy approach: width without restriction, height with minimum
-      const editorWidth = containerRect.width || 800; // Remove width restriction
-      const editorHeight = Math.max(containerRect.height || 200, 100); // Minimum 100px, dynamic height
+      const model = editorRef.current.getModel();
+      
+      const width = Math.max(rect.width || 400, 200);
+      const height = Math.max(rect.height || 300, 150);
 
-      console.log('Monaco Editor manual layout (legacy style):', {
-        containerWidth: containerRect.width,
-        containerHeight: containerRect.height,
-        forcedWidth: editorWidth,
-        forcedHeight: editorHeight,
-        dynamicHeight: true
-      });
 
-      // Force layout with specific dimensions (legacy approach)
-      editorRef.current.layout({
-        width: editorWidth,
-        height: editorHeight
-      });
+      // Apply layout immediately
+      editorRef.current.layout({ width, height });
+      
+      // Multiple layout calls to ensure proper sizing
+      editorRef.current.layout({ width, height });
+      editorRef.current.layout({ width, height }); // Double layout for stubborn cases
+      
+      // Enhanced scroll range recalculation for small heights
+      if (model) {
+        const lineCount = model.getLineCount();
+        const currentScrollTop = editorRef.current.getScrollTop();
+        const currentSelection = editorRef.current.getSelection();
+        
+        // Apply multiple layout calls to ensure proper calculation
+        editorRef.current.layout({ width, height });
+        
+        // 強制的なスクロール範囲修正 - Monaco Editorのスクロール制限を回避
+        if (lineCount > 1) {
+          // Method 1: Complete scroll range reset
+          editorRef.current.revealLineInCenter(lineCount);
+          const maxScrollCalculated = editorRef.current.getScrollHeight() - editorRef.current.getLayoutInfo().height;
+          
+          // Method 2: Force scroll beyond normal limits
+          editorRef.current.setScrollTop(maxScrollCalculated + 50); // Go beyond calculated limit
+          editorRef.current.setScrollTop(0); // Reset to top
+          
+          // Method 3: Force layout recalculation after extreme scroll
+          editorRef.current.layout({ width, height });
+          
+          // Method 4: Verify and force correct scroll range
+          const actualMaxScroll = editorRef.current.getScrollHeight() - editorRef.current.getLayoutInfo().height;
+          if (actualMaxScroll < maxScrollCalculated) {
+            // Monaco is limiting scroll - force content height recalculation
+            editorRef.current.updateOptions({ 
+              scrollBeyondLastLine: false 
+            });
+            editorRef.current.layout({ width, height });
+            editorRef.current.updateOptions({ 
+              scrollBeyondLastLine: true 
+            });
+            editorRef.current.layout({ width, height });
+          }
+        }
+        
+        
+        // Restore scroll position carefully
+        const maxScrollTop = Math.max(0, editorRef.current.getScrollHeight() - editorRef.current.getLayoutInfo().height);
+        const safeScrollTop = Math.min(currentScrollTop, maxScrollTop);
+        editorRef.current.setScrollTop(safeScrollTop);
+        
+        // Restore selection
+        if (currentSelection) {
+          editorRef.current.setSelection(currentSelection);
+        }
+      }
     }
   }, []);
+
+  // Expose layout function to parent components
+  useImperativeHandle(ref, () => ({
+    layout: layoutEditor
+  }), [layoutEditor]);
 
   // 値の更新（外部からの変更のみ）
   useEffect(() => {
@@ -169,164 +211,18 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
     }
   }, [value, isInitialized]);
 
-  // テーマ変更 - Force recreation approach
+  // テーマ変更 - Simple theme update without recreation
   useEffect(() => {
-    if (isInitialized && editorRef.current && containerRef.current) {
+    if (isInitialized && editorRef.current) {
       const monacoTheme = theme === 'dark' ? 'vs-dark' : 'vs';
-      console.log('Monaco Editor theme change - RECREATING EDITOR:', {
-        themeProps: theme,
-        monacoTheme,
-        isInitialized,
-        editorExists: !!editorRef.current
-      });
       
-      // Get current state
-      const currentValue = editorRef.current.getValue();
-      const currentPosition = editorRef.current.getPosition();
-      
-      // Dispose old editor
-      editorRef.current.dispose();
-      
-      // Create new editor with correct theme
-      const newEditor = monaco.editor.create(containerRef.current, {
-        value: currentValue,
-        language: 'sql',
-        theme: monacoTheme, // Set theme at creation
-        readOnly: false,
-        automaticLayout: false,
-        fontSize: 14,
-        lineNumbers: 'on',
-        minimap: { enabled: false },
-        scrollBeyondLastLine: false,
-        wordWrap: 'on',
-        scrollbar: {
-          horizontal: 'auto',
-          vertical: 'auto',
-          horizontalScrollbarSize: 10,
-          verticalScrollbarSize: 10
-        },
-        tabSize: 2,
-        insertSpaces: true,
-        cursorStyle: 'line',
-        cursorBlinking: 'blink',
-        renderLineHighlight: 'line',
-        selectionHighlight: true,
-        occurrencesHighlight: 'singleFile', // Enable selection highlighting
-        contextmenu: true,
-        selectOnLineNumbers: true,
-        folding: true,
-        padding: { top: 0, bottom: 20 },
-        fixedOverflowWidgets: true
-      });
-      
-      // Restore state
-      if (currentPosition) {
-        newEditor.setPosition(currentPosition);
+      // Simple theme update without recreation
+      try {
+        monaco.editor.setTheme(monacoTheme);
+        editorRef.current.updateOptions({ theme: monacoTheme });
+      } catch (error) {
+        console.warn('Theme update error (non-critical):', error);
       }
-      
-      // Set up event listeners
-      newEditor.onDidChangeModelContent(() => {
-        const newValue = newEditor.getValue();
-        if (newValue !== valueRef.current) {
-          onChange(newValue);
-        }
-      });
-      
-      // Add keyboard shortcuts
-      if (onExecute) {
-        newEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-          const currentValue = newEditor.getValue();
-          onExecute(currentValue.trim());
-        });
-      }
-      
-      // Update ref
-      editorRef.current = newEditor;
-      
-      // Layout and focus
-      setTimeout(() => {
-        layoutEditor();
-        
-        // Force DOM style application to all Monaco Editor elements
-        const editorDom = newEditor.getDomNode();
-        if (editorDom) {
-          const bgColor = theme === 'dark' ? '#1e1e1e' : '#ffffff';
-          const textColor = theme === 'dark' ? '#d4d4d4' : '#000000';
-          
-          // Apply to main editor container
-          editorDom.style.backgroundColor = bgColor;
-          editorDom.style.color = textColor;
-          
-          // Apply to all Monaco Editor internal elements
-          const monacoElements = [
-            '.monaco-editor',
-            '.monaco-editor .view-lines',
-            '.monaco-editor .inputarea',
-            '.monaco-editor .margin',
-            '.monaco-editor .editor-container',
-            '.monaco-editor .overflow-guard',
-            '.monaco-editor .margin-view-overlays',
-            '.monaco-editor .glyph-margin',
-            '.monaco-editor .line-numbers',
-            '.monaco-editor .margin-view-zones'
-          ];
-          
-          // Selection highlight colors for theme
-          const selectionBgColor = theme === 'dark' ? '#264f78' : '#add6ff';
-          const inactiveSelectionBgColor = theme === 'dark' ? '#3a3d41' : '#e5e5e5';
-          
-          monacoElements.forEach(selector => {
-            const elements = editorDom.querySelectorAll(selector);
-            elements.forEach(el => {
-              const element = el as HTMLElement;
-              element.style.backgroundColor = bgColor;
-              element.style.color = textColor;
-            });
-          });
-          
-          // Also apply to direct children
-          const directChildren = editorDom.children;
-          for (let i = 0; i < directChildren.length; i++) {
-            const child = directChildren[i] as HTMLElement;
-            child.style.backgroundColor = bgColor;
-            child.style.color = textColor;
-          }
-          
-          // Add selection highlight styles via CSS
-          const styleId = 'monaco-selection-styles';
-          let styleElement = document.getElementById(styleId) as HTMLStyleElement;
-          if (!styleElement) {
-            styleElement = document.createElement('style');
-            styleElement.id = styleId;
-            document.head.appendChild(styleElement);
-          }
-          
-          styleElement.textContent = `
-            .monaco-editor .selected-text, 
-            .monaco-editor .view-line .mtk.selected {
-              background-color: ${selectionBgColor} !important;
-            }
-            .monaco-editor.inactive .selected-text,
-            .monaco-editor.inactive .view-line .mtk.selected {
-              background-color: ${inactiveSelectionBgColor} !important;
-            }
-            .monaco-editor .margin {
-              border-right: 1px solid ${theme === 'dark' ? '#333' : '#ddd'} !important;
-            }
-          `;
-          
-          console.log('Monaco Editor DOM styles applied to all elements:', { 
-            backgroundColor: bgColor, 
-            color: textColor,
-            selectionBgColor,
-            inactiveSelectionBgColor,
-            elementsFound: monacoElements.length
-          });
-        }
-        
-        newEditor.focus();
-        console.log('Monaco Editor recreated with theme:', monacoTheme);
-      }, 100);
     }
   }, [theme, isInitialized]);
 
@@ -337,12 +233,7 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
     }
   }, [isInitialized]);
 
-  // Resize handling - only window resize, no ResizeObserver to prevent loops
-  useEffect(() => {
-    const handleResize = () => layoutEditor();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [layoutEditor]);
+  // Resize is handled manually via ref.layout() - no automatic resize listeners
 
   return (
     <div
@@ -377,4 +268,4 @@ export const StableMonacoEditor: React.FC<StableMonacoEditorProps> = ({
       )}
     </div>
   );
-};
+});

@@ -34,7 +34,11 @@ const queryExecutionService = createQueryExecutionService();
 const app = new Hono();
 
 // Global middleware
-app.use('*', logger());
+// logger()を条件付きで無効化 - console.logの問題を回避
+const isDevelopment = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV;
+if (!isDevelopment) {
+  app.use('*', logger()); 
+}
 app.use('*', secureHeaders());
 
 // CORS will be configured dynamically in startHonoServer function

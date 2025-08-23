@@ -1,194 +1,52 @@
 # Monaco Editor Integration Rules
 
-Rules for Monaco Editor SQL integration, theme management, and remount prevention.
+**Overview**: Monaco Editor integration rules organized by specialized concern areas for reliable SQL editing functionality.
 
-### Theme Management (CRITICAL)
-**Why**: MonacoEditor theme switching often fails due to CSS conflicts and internal DOM structure
-**How**: Use multi-layered approach with DOM manipulation and editor recreation
+## Specialized Rule Files
 
-#### Theme Switching Problem
-MonacoEditor's built-in theme switching (`monaco.editor.setTheme()`) often fails because:
-- CSS from other components overrides Monaco's styles
-- Internal DOM elements have their own background/color rules
-- Theme changes don't propagate to all sub-elements
+### Theme Management Issues
+**File**: `rules/monaco-editor-theme-management.md`  
+**Purpose**: Theme switching problems and multi-layer solutions  
+**Critical for**: Dark/light mode functionality, preventing visual artifacts
 
-#### Solution: Force Theme Application
-```tsx
-// 1. Recreate editor instance on theme change
-useEffect(() => {
-  if (isInitialized && editorRef.current && containerRef.current) {
-    const monacoTheme = theme === 'dark' ? 'vs-dark' : 'vs';
-    
-    // Get current state
-    const currentValue = editorRef.current.getValue();
-    const currentPosition = editorRef.current.getPosition();
-    
-    // Dispose and recreate with correct theme
-    editorRef.current.dispose();
-    const newEditor = monaco.editor.create(containerRef.current, {
-      value: currentValue,
-      language: 'sql',
-      theme: monacoTheme, // Set theme at creation
-      // ... other options
-    });
-    
-    // Restore state and setup listeners
-    if (currentPosition) newEditor.setPosition(currentPosition);
-    // ... event listeners
-    
-    editorRef.current = newEditor;
-  }
-}, [theme, isInitialized]);
+### Layout and Sizing Management  
+**File**: `rules/monaco-editor-layout-sizing.md`  
+**Purpose**: Container layout patterns, preventing infinite loops, sizing issues  
+**Critical for**: Proper editor rendering, avoiding layout conflicts
 
-// 2. Force DOM styles on all Monaco elements
-setTimeout(() => {
-  const editorDom = newEditor.getDomNode();
-  if (editorDom) {
-    const bgColor = theme === 'dark' ? '#1e1e1e' : '#ffffff';
-    const textColor = theme === 'dark' ? '#d4d4d4' : '#000000';
-    
-    // Apply to all Monaco internal elements
-    const monacoElements = [
-      '.monaco-editor',
-      '.monaco-editor .view-lines',
-      '.monaco-editor .inputarea',
-      '.monaco-editor .margin',
-      '.monaco-editor .editor-container',
-      '.monaco-editor .overflow-guard',
-      '.monaco-editor .margin-view-overlays',
-      '.monaco-editor .glyph-margin',
-      '.monaco-editor .line-numbers',
-      '.monaco-editor .margin-view-zones'
-    ];
-    
-    monacoElements.forEach(selector => {
-      const elements = editorDom.querySelectorAll(selector);
-      elements.forEach(el => {
-        (el as HTMLElement).style.backgroundColor = bgColor;
-        (el as HTMLElement).style.color = textColor;
-      });
-    });
-  }
-}, 100);
-```
+### Scroll Range Accessibility
+**File**: `rules/monaco-editor-scroll-range.md`  
+**Purpose**: Solved scroll range problems in constrained containers  
+**Critical for**: Ensuring all content remains accessible when editor is resized small
 
-#### Container Style Backup
-Also apply theme colors to the container:
-```tsx
-<div style={{
-  backgroundColor: theme === 'dark' ? '#1e1e1e' : '#ffffff',
-  color: theme === 'dark' ? '#d4d4d4' : '#000000'
-}}>
-```
+### Debug Logging Issues
+**File**: `rules/monaco-editor-debug-logging.md`  
+**Purpose**: Solved console.log visibility problems during development  
+**Critical for**: Effective debugging during Monaco Editor integration work
 
-#### Critical Monaco Theme Elements
-- `.monaco-editor`: Main editor container
-- `.view-lines`: Code content area
-- `.margin`: Line number and gutter area
-- `.line-numbers`: Actual line numbers
-- `.glyph-margin`: Icon margin area
-- `.margin-view-overlays`: Margin overlays
+### Performance and Configuration
+**File**: `rules/monaco-editor-performance-config.md`  
+**Purpose**: Performance optimization, state management, IntelliSense setup  
+**Critical for**: Responsive editing experience, memory leak prevention
 
-### Prevent Unnecessary Remounts  
-**Why**: Inline objects/functions cause editor to recreate and lose state
-**How**: Use `useMemo` for options, `useCallback` for handlers
+### Testing and Validation
+**File**: `rules/monaco-editor-testing-checklist.md`  
+**Purpose**: Comprehensive testing checklist for Monaco Editor integration  
+**Critical for**: Quality assurance, regression prevention
 
-### Editor Reference Management
-**Why**: Proper cleanup prevents memory leaks and recreation issues
-**How**: Store editor refs, dispose on unmount, avoid recreation
+## Common Quick Reference
 
-### Layout and Sizing Management (CRITICAL)
-**Why**: Monaco Editor layout issues cause infinite loops, unwanted scrollbars, and excessive blank space
-**How**: Follow these strict patterns:
+### Most Frequent Issues
+1. **Theme switching failure** → See `monaco-editor-theme-management.md`
+2. **Layout infinite loops** → See `monaco-editor-layout-sizing.md`  
+3. **Last lines inaccessible** → See `monaco-editor-scroll-range.md`
+4. **Debug logs not showing** → See `monaco-editor-debug-logging.md`
 
-#### Container Layout Pattern
-```tsx
-// Parent container - NEVER use percentage-based flex with Monaco
-<div style={{ 
-  flex: '0 0 auto', // Auto-size based on content, not percentage
-  minHeight: '250px', // Set reasonable minimum for editing
-  maxHeight: '40vh', // Limit maximum to prevent excessive space
-  // DO NOT set fixed height unless absolutely necessary
-  display: 'flex', 
-  flexDirection: 'column',
-  overflow: 'hidden'
-}}>
-```
+### Integration Essentials
+- **State preservation**: Hide/show with CSS, never unmount
+- **Manual layout**: Set `automaticLayout: false`, use manual layout functions
+- **Theme application**: Recreate editor instance + force DOM styles
+- **Memory management**: Always dispose editor instances on cleanup
 
-#### Monaco Editor Configuration
-```tsx
-// Monaco options - prevent infinite loops
-{
-  automaticLayout: false, // CRITICAL: Manual layout only
-  scrollbar: {
-    horizontal: 'auto', // Enable when needed
-    vertical: 'auto',   // Enable when needed
-    horizontalScrollbarSize: 10,
-    verticalScrollbarSize: 10
-  },
-  scrollBeyondLastLine: false, // Prevent excessive bottom space
-  wordWrap: 'on'
-}
-```
-
-#### Manual Layout Function
-```tsx
-const layoutEditor = useCallback(() => {
-  if (editorRef.current && containerRef.current) {
-    const containerRect = containerRef.current.getBoundingClientRect();
-    const editorWidth = containerRect.width || 800;
-    const editorHeight = Math.max(containerRect.height || 200, 100);
-    
-    editorRef.current.layout({
-      width: editorWidth,
-      height: editorHeight
-    });
-  }
-}, [height]);
-```
-
-#### Common Layout Issues & Solutions
-- **Infinite growing height**: Use `getBoundingClientRect()`, avoid ResizeObserver loops
-- **Excessive blank space**: Remove fixed height, use `minHeight` instead
-- **Missing scrollbars**: Set scrollbar to 'auto', not 'visible'
-- **Layout not updating**: Call `layout()` manually after container changes
-
-### IntelliSense Configuration
-**Why**: SQL completions improve developer productivity and reduce errors  
-**How**: Register SQL language once, provide completion items with workspace context
-
-### Common Issues & Solutions
-- **Dark mode flash**: Define theme globally once, apply on mount
-- **State loss on tab switch**: Hide/show with CSS, don't unmount editor
-- **Missing IntelliSense**: Set language to 'sql', register completion provider
-- **Excessive blank space**: Debug with background colors, fix container heights
-- **Layout loops**: Avoid ResizeObserver, use manual layout with proper timing
-
-### Performance Optimization  
-**Why**: Debounced updates and virtual scrolling improve responsiveness
-**How**: Debounce onChange (300ms), enable virtual scrolling options
-
-### Debugging Layout Issues
-**Method**: Add temporary background colors to identify problem areas
-```tsx
-// Debug colors for layout troubleshooting
-style={{ backgroundColor: '#ffcccc' }} // Red for containers
-style={{ backgroundColor: '#ffffcc' }} // Yellow for editor wrappers  
-style={{ backgroundColor: '#ccccff' }} // Blue for content areas
-```
-
-### Testing Checklist
-- [ ] No theme flicker on mount/tab switch
-- [ ] Editor state preserved across tabs  
-- [ ] IntelliSense shows workspace context
-- [ ] No memory leaks on unmount
-- [ ] Smooth scrolling for large files
-- [ ] No excessive blank space between panels
-- [ ] Scrollbars appear when needed
-- [ ] No infinite layout loops
-- [ ] **Theme switching works completely**:
-  - [ ] Background color changes (main editor area)
-  - [ ] Line numbers area background changes
-  - [ ] Text color changes and remains readable
-  - [ ] No partially themed elements remain
-  - [ ] Content and cursor position preserved during theme switch
+## Why Subdivision Approach
+**Reason**: Monaco Editor is error-prone and requires focused, easily-accessible solutions for specific problem domains. Each specialized file contains complete actionable information for its domain, making it easier to find and apply the right solution quickly during development.

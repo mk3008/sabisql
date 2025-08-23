@@ -3,6 +3,11 @@
  * Root component that orchestrates the SQL Editor interface
  */
 
+// 基本ログテスト - アプリ読み込み時
+console.log('=== APP.TSX LOADED ===', new Date().toISOString());
+console.warn('APP.TSX WARNING TEST');
+console.error('APP.TSX ERROR TEST');
+
 import React, { useState, useCallback } from 'react';
 import { VscIcon } from './icons/VscIcon';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
