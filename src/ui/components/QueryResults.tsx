@@ -118,7 +118,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       display: 'flex',
       flexDirection: 'column' as const,
       height: '100%',
-      backgroundColor: '#ccffcc' // DEBUG: Green for QueryResults container
+      backgroundColor: theme.colors.background
     },
     header: {
       display: 'flex',

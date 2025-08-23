@@ -65,7 +65,7 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
         fontSize: 14,
         lineNumbers: 'on',
         minimap: { enabled: false },
-        scrollBeyondLastLine: false, // Prevent excessive bottom space (per rules)
+        scrollBeyondLastLine: true, // Allow scrolling 3 lines beyond last line for comfortable editing
         wordWrap: 'on',
         scrollbar: {
           horizontal: 'auto', // Enable when needed (per rules)

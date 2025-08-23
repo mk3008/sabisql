@@ -88,7 +88,7 @@ export const VerticalResizablePanel: React.FC<VerticalResizablePanelProps> = ({
       height: '100%',
       width: '100%',
       position: 'relative' as const, // Ensure proper positioning context
-      backgroundColor: '#ffcccc' // DEBUG: Red for container
+      backgroundColor: 'transparent' // Container background
     },
     topPanel: {
       height: `${topHeight}%`,
@@ -99,12 +99,12 @@ export const VerticalResizablePanel: React.FC<VerticalResizablePanelProps> = ({
       flexDirection: 'column' as const,
       position: 'relative' as const, // Ensure proper stacking context
       zIndex: 1, // Below resizer
-      backgroundColor: '#ffffcc' // DEBUG: Yellow for top panel
+      backgroundColor: 'transparent' // Top panel background
     },
     resizer: {
       height: '8px', // 大きくして確実にクリックできるように
       width: '100%',
-      backgroundColor: '#ff6b6b', // DEBUG: Bright red to make resizer visible
+      backgroundColor: theme.colors.border, // Match horizontal splitter color
       cursor: 'row-resize',
       position: 'relative' as const,
       zIndex: 99999, // 最高レベルのz-indexで確実に上に表示
@@ -139,7 +139,7 @@ export const VerticalResizablePanel: React.FC<VerticalResizablePanelProps> = ({
       flexDirection: 'column' as const,
       position: 'relative' as const, // Ensure proper stacking context
       zIndex: 1, // Below resizer
-      backgroundColor: '#ccccff' // DEBUG: Blue for bottom panel
+      backgroundColor: 'transparent' // Bottom panel background
     }
   };
 
