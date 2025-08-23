@@ -35,11 +35,6 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
   const startWidthRef = useRef(0);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    console.log('ResizablePanel: handleMouseDown - drag started', {
-      clientX: e.clientX,
-      width: width,
-      position: position
-    });
     e.preventDefault();
     setIsResizing(true);
     startXRef.current = e.clientX;
@@ -58,18 +53,11 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
       maxWidth
     );
 
-    console.log('ResizablePanel: handleMouseMove - dragging', {
-      deltaX: deltaX,
-      position: position,
-      newWidth: newWidth
-    });
-
     setWidth(newWidth);
     onWidthChange?.(newWidth);
   }, [isResizing, position, minWidth, maxWidth, onWidthChange]);
 
   const handleMouseUp = useCallback(() => {
-    console.log('ResizablePanel: handleMouseUp - resize ended');
     setIsResizing(false);
   }, []);
 
@@ -151,13 +139,11 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
         }}
         onMouseDown={handleMouseDown}
         onMouseEnter={(e) => {
-          console.log('ResizablePanel: resizer mouse enter');
           if (!isResizing) {
             Object.assign(e.currentTarget.style, panelStyles.resizerHover);
           }
         }}
         onMouseLeave={(e) => {
-          console.log('ResizablePanel: resizer mouse leave');
           if (!isResizing) {
             e.currentTarget.style.backgroundColor = 'transparent';
           }

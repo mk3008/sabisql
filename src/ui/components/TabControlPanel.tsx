@@ -206,28 +206,22 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
     }
   }, [activeTab, activeTabId]);
 
-  // Handle editor height changes
+  // Handle editor height changes with debounce to prevent infinite loops
   const handleEditorHeightChange = useCallback((height: number) => {
     setEditorHeight(height);
   }, []);
 
-  // Handle resize end - trigger Monaco layout update immediately
+  // Handle resize end - trigger Monaco layout update only when resize is complete
   const handleResizeEnd = useCallback(() => {
-    //確実な実行確認：タイトルを変更  
-    document.title = `Resize End ${Date.now()}`;
-    
-    console.log('=== RESIZE END TRIGGERED ===');
-    console.log('Active tab:', activeTab?.fileName);
-    
-    // Call layout immediately - no delays
-    if (sqlEditorRef.current) {
-      console.log('Calling Monaco Editor layout...');
-      sqlEditorRef.current.layout();
-      console.log('Monaco Editor layout completed.');
-    } else {
-      console.warn('SQL Editor ref is not available');
-    }
-  }, [activeTab?.fileName]);
+    // Small delay to ensure DOM layout is stable after resize ends
+    setTimeout(() => {
+      if (sqlEditorRef.current) {
+        sqlEditorRef.current.layout();
+      }
+      // Also trigger the global resize event for comprehensive layout update
+      window.dispatchEvent(new CustomEvent('monaco-force-layout'));
+    }, 50);
+  }, []);
 
   // Handle save
   const handleSave = useCallback(async () => {

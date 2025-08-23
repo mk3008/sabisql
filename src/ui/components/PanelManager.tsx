@@ -15,6 +15,7 @@ export interface PanelManagerProps {
   readonly rightPanelDefaultWidth?: number;
   readonly showLeftPanel?: boolean;
   readonly showRightPanel?: boolean;
+  readonly onPanelResize?: () => void; // NEW: Callback for panel resize events
 }
 
 export const PanelManager: React.FC<PanelManagerProps> = ({
@@ -24,10 +25,10 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
   leftPanelDefaultWidth = 280,
   rightPanelDefaultWidth = 280,
   showLeftPanel = true,
-  showRightPanel = false
+  showRightPanel = false,
+  onPanelResize // NEW: Panel resize callback
 }) => {
   const { theme } = useTheme();
-  
   
   // Use props directly instead of internal state
   const leftPanelVisible = showLeftPanel;
@@ -42,12 +43,14 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
       overflow: 'hidden'
     },
     centerPanel: {
+      // Following rules: flex: 1 ensures center panel expands to fill space
       flex: 1,
       height: '100%',
       backgroundColor: theme.colors.background,
       display: 'flex',
       flexDirection: 'column' as const,
-      overflow: 'hidden'
+      overflow: 'hidden',
+      minWidth: 0 // CRITICAL: Allows flex item to shrink below content size
     }
   };
 
@@ -61,12 +64,15 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
           isCollapsed={!leftPanelVisible}
           minWidth={200}
           maxWidth={600}
+          onWidthChange={() => {
+            onPanelResize?.();
+          }} // Panel resize callback
         >
           {leftPanel}
         </ResizablePanel>
       )}
 
-      {/* Center Panel */}
+      {/* Center Panel - This should expand when panels resize */}
       <div style={layoutStyles.centerPanel}>
         {centerPanel}
       </div>
@@ -79,6 +85,9 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
           isCollapsed={!rightPanelVisible}
           minWidth={200}
           maxWidth={600}
+          onWidthChange={() => {
+            onPanelResize?.();
+          }} // Panel resize callback
         >
           {rightPanel}
         </ResizablePanel>

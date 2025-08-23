@@ -23,6 +23,22 @@ Critical rules for preventing Monaco Editor layout issues, infinite loops, and s
 }}>
 ```
 
+### Resizable Panel Integration
+**Why**: In vertical resizable panels, Monaco Editor needs to fill allocated space without constraints
+**How**: Override maxHeight when Monaco is in a resizable panel context
+
+```tsx
+// For Monaco within VerticalResizablePanel - allow full height usage
+<div style={{ 
+  height: '100%', // Take full container height within resizable panel
+  width: '100%',
+  // Remove maxHeight constraint when in resizable context
+  display: 'flex', 
+  flexDirection: 'column',
+  overflow: 'hidden'
+}}>
+```
+
 ## Monaco Editor Configuration
 **Why**: Default Monaco settings can cause infinite resize loops and scrolling issues
 **How**: Use manual layout control and specific scrollbar settings
@@ -71,14 +87,32 @@ const layoutEditor = useCallback(() => {
 - **Layout not updating**: Call `layout()` manually after container changes
 
 ## Layout Debugging Method
-**Why**: Visual debugging helps identify which container is causing layout problems
-**How**: Add temporary background colors to isolate problem areas
+**Why**: Visual debugging helps identify which container is causing layout problems and invisible resizer issues
+**How**: Add temporary background colors to isolate problem areas and enhance resizer visibility
+
+### Debug Color System
+```tsx
+// Standard debug colors for layout troubleshooting
+style={{ backgroundColor: '#ffcccc' }} // Red: Main containers (VerticalResizablePanel)
+style={{ backgroundColor: '#ffffcc' }} // Yellow: Editor wrappers/top panels
+style={{ backgroundColor: '#ccccff' }} // Blue: Bottom panels/content areas
+style={{ backgroundColor: '#ccffcc' }} // Green: Results components
+style={{ backgroundColor: '#ff6b6b' }} // Bright red: Resizers/splitters
+```
+
+### Resizer Visibility Enhancement
+**Why**: Default theme colors make vertical/horizontal splitters nearly invisible
+**How**: Apply bright colors and ensure proper z-index for splitter debugging
 
 ```tsx
-// Debug colors for layout troubleshooting
-style={{ backgroundColor: '#ffcccc' }} // Red for containers
-style={{ backgroundColor: '#ffffcc' }} // Yellow for editor wrappers  
-style={{ backgroundColor: '#ccccff' }} // Blue for content areas
+// Enhanced resizer debugging styles
+{
+  backgroundColor: '#ff6b6b', // Bright red for maximum visibility
+  height: '8px', // For horizontal splitters
+  width: '8px',  // For vertical splitters
+  cursor: 'row-resize', // or 'col-resize'
+  zIndex: 99999, // Ensure above other elements
+}
 ```
 
 ## Layout Testing Validation
@@ -89,3 +123,6 @@ style={{ backgroundColor: '#ccccff' }} // Blue for content areas
 - [ ] No infinite layout loops
 - [ ] Editor state preserved across tabs
 - [ ] Layout updates correctly on container resize
+- [ ] Vertical resizer clearly visible (bright red in debug mode)
+- [ ] Monaco Editor fills allocated panel height without constraints
+- [ ] Resizing works smoothly between editor and results panels

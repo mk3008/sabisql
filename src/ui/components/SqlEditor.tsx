@@ -235,14 +235,7 @@ export const SqlEditor = forwardRef<SqlEditorRef, SqlEditorProps>(({
           value={sqlContent}
           onChange={handleContentChange}
           onExecute={handleExecute}
-          theme={(() => {
-            const monacoTheme = theme.mode === 'dark' ? 'dark' : 'light';
-            console.log('SqlEditor theme passing:', {
-              themeMode: theme.mode,
-              monacoTheme
-            });
-            return monacoTheme;
-          })()}
+          theme={theme.mode === 'dark' ? 'dark' : 'light'}
           height={
             typeof height === 'string' 
               ? height 

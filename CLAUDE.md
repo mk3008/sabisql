@@ -40,8 +40,8 @@ This file serves as an agent directory for Claude Code when working with this re
 
 ### 🟠 monaco-editor-agent
 **Purpose**: Monaco Editor specialist  
-**Use for**: Monaco Editor layout, scroll issues, theme switching, SQL IntelliSense  
-**What it does**: Specializes in Monaco Editor integration, layout management, scroll optimization, theme handling, and SQL language support.
+**Use for**: Monaco Editor layout, scroll issues, theme switching, SQL IntelliSense, resizable panel integration  
+**What it does**: Specializes in Monaco Editor integration, layout management, scroll optimization, theme handling, resizable panel debugging, and SQL language support.
 
 ### 📚 rule-organizer
 **Purpose**: Documentation and rule management specialist  
