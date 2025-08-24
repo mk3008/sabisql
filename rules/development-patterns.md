@@ -40,24 +40,35 @@ if (!data) {
 ## Core Patterns
 
 ```typescript
-// MVVM: Separate UI from business logic
-class SqlEditorViewModel extends BaseViewModel {
-  private _sql = '';
-  get sql() { return this._sql; }
-  set sql(value: string) { this._sql = value; this.notifyChange('sql'); }
+// Functional Components: React hooks for state management
+const SqlEditor: React.FC = () => {
+  const [sql, setSql] = useState('');
+  const [isExecuting, setIsExecuting] = useState(false);
+  
+  const handleExecuteQuery = useCallback(async () => {
+    if (sql.trim().length === 0) return;
+    setIsExecuting(true);
+    try {
+      await executeQuery(sql);
+    } finally {
+      setIsExecuting(false);
+    }
+  }, [sql]);
+
+  return <div>...</div>;
+};
+
+// Service Functions: Pure functions for business logic
+interface QueryExecutionService {
+  executeQuery(sql: string, connection: ConnectionConfig): Promise<QueryResult>;
+  formatSql(sql: string): Promise<string>;
 }
 
-// Command: Encapsulate operations
-interface Command<T> { execute(): Promise<T>; canExecute(): boolean; }
-class ExecuteQueryCommand implements Command<QueryResult> {
-  canExecute() { return this.sql.trim().length > 0; }
-  async execute() { return await this.executor.execute(this.sql); }
-}
-
-// Repository: Data access abstraction
+// Repository Pattern: Data access with functional approach
 interface WorkspaceRepository {
-  save(workspace: Workspace): Promise<void>;
-  findById(id: string): Promise<Workspace | null>;
+  saveFile(filePath: string, content: string): Promise<void>;
+  loadFile(filePath: string): Promise<string>;
+  listFiles(): Promise<string[]>;
 }
 
 // Result: See rules/architecture-principles.md for error handling patterns

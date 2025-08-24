@@ -1,69 +1,81 @@
 # Testing Standards
 
-React component testing patterns and provider requirements for the zosql project.
+React component testing patterns and testing framework requirements for the SabiSQL project.
 
 ## Test Structure (See `testing-guidelines.md` for overall strategy)
 - **Unit Tests**: Focus on business logic in `src/core/`
 - **Integration Tests**: Test adapter implementations  
 - **Component Tests**: Minimal UI binding verification with providers
 
+## Testing Framework
+- **Unit Testing**: Vitest for fast unit tests
+- **Component Testing**: React Testing Library with Vitest
+- **E2E Testing**: Playwright for integration tests
+
 ## Key Test Files
-- `test/intellisense-regression.test.ts` - 60+ test cases for IntelliSense functionality
 - `test/core/` - Business logic unit tests
-- `test/ui/viewmodels/` - ViewModel unit tests (UI-independent)
+- `test/ui/components/` - React component tests
+- `test/integration/` - API integration tests
 
 ## React Component Testing Rules (CRITICAL)
 
 **Always use test helpers for React component tests to prevent Context Provider errors:**
 
 ```typescript
-// ✅ REQUIRED: Use renderWithProviders for ALL React component tests
-import { renderWithProviders } from '../helpers/test-wrapper';
+// ✅ REQUIRED: Use Vitest and React Testing Library
+import { render, screen } from '@testing-library/react';
+import { test, expect } from 'vitest';
 
-describe('MyComponent', () => {
-  it('should render without Context errors', () => {
-    renderWithProviders(<MyComponent />);
-    // No "must be used within Provider" errors
-  });
+test('MyComponent should render correctly', () => {
+  render(<MyComponent />);
+  expect(screen.getByText('Expected text')).toBeInTheDocument();
 });
 
-// ❌ FORBIDDEN: Direct render() without providers
-describe('MyComponent', () => {
-  it('should render', () => {
-    render(<MyComponent />); // Will cause Context Provider errors
-  });
+// ✅ For components with theme context
+import { ThemeProvider } from '../contexts/ThemeContext';
+
+test('MyComponent with theme', () => {
+  render(
+    <ThemeProvider defaultTheme="light">
+      <MyComponent />
+    </ThemeProvider>
+  );
+  expect(screen.getByText('Expected text')).toBeInTheDocument();
 });
 ```
 
 ## Context Provider Requirements
-All React components in this project require these providers:
-- `WorkspaceProvider` - For workspace state
-- `EditorProvider` - For editor state
+Components may use these contexts:
+- `ThemeProvider` - For theme state
+- `ConnectionProvider` - For database connections
 
-**Root cause of Provider errors:**
-- Components use `useWorkspace()` and `useEditor()` hooks
-- These hooks **MUST** be wrapped in corresponding providers
-- Test failures occur when providers are missing
+**Testing with contexts:**
+- Wrap components in appropriate providers when needed
+- Use minimal provider setup for focused testing
 
 ## Business Logic Testing
 
 ```typescript
-// ✅ Good: ViewModel unit test (no UI)
-describe('SqlEditorViewModel', () => {
-  it('should enable execute when SQL is not empty', () => {
-    const vm = new SqlEditorViewModel();
-    vm.sql = 'SELECT * FROM users';
-    expect(vm.canExecute).toBe(true);
-  });
+// ✅ Good: Service function unit test
+import { test, expect } from 'vitest';
+
+test('executeQuery should validate SQL input', async () => {
+  const result = await executeQuery('SELECT * FROM users', connectionConfig);
+  expect(result.success).toBe(true);
+  expect(result.rows).toBeDefined();
 });
 
-// ✅ Good: Command unit test
-describe('ExecuteQueryCommand', () => {
-  it('should validate SQL before execution', async () => {
-    const command = new ExecuteQueryCommand(context);
-    expect(command.canExecute()).toBe(true);
-  });
+// ✅ Good: Utility function test
+test('formatSql should properly format SQL', async () => {
+  const formatted = await formatSql('select*from users');
+  expect(formatted).toContain('SELECT');
+  expect(formatted).toContain('FROM users');
 });
 
-// ❌ Avoid: Heavy UI integration tests
+// ✅ Good: Component logic test
+test('SqlEditor should handle query execution', async () => {
+  const { getByRole } = render(<SqlEditor />);
+  const executeButton = getByRole('button', { name: /execute/i });
+  expect(executeButton).toBeInTheDocument();
+});
 ```

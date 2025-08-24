@@ -1,22 +1,24 @@
 # Third-Party Licenses
 
-This document contains the full license texts for all third-party dependencies used in zosql.
+This document contains the full license texts for all third-party dependencies used in SabiSQL.
 
 ## Table of Contents
 
 - [MIT License](#mit-license)
+  - [Hono](#hono)
+  - [@hono/node-server](#hononode-server)
   - [rawsql-ts](#rawsql-ts)
+  - [pg](#pg)
   - [Monaco Editor](#monaco-editor)
   - [React](#react)
   - [React DOM](#react-dom)
-  - [Clsx](#clsx)
-  - [Zustand](#zustand)
-  - [Tailwind CSS](#tailwind-css)
+  - [Commander.js](#commanderjs)
+  - [keytar](#keytar)
   - [Vite](#vite)
   - [Vitest](#vitest)
   - [ESLint](#eslint)
 - [Apache License 2.0](#apache-license-20)
-  - [PGlite](#pglite)
+  - [Playwright](#playwright)
   - [TypeScript](#typescript)
 
 ---
@@ -127,12 +129,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Clsx
+### Hono
 
 ```
 MIT License
 
-Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
+Copyright (c) 2021 Yusuke Wada and Hono contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -153,12 +155,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Zustand
+### @hono/node-server
 
 ```
 MIT License
 
-Copyright (c) 2019 Paul Henschel
+Copyright (c) 2021 Yusuke Wada and Hono contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -179,12 +181,64 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Tailwind CSS
+### pg
 
 ```
 MIT License
 
-Copyright (c) Tailwind Labs, Inc.
+Copyright (c) 2010-2024 Brian Carlson and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Commander.js
+
+```
+MIT License
+
+Copyright (c) 2011 TJ Holowaychuk <tj@vision-media.ca>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### keytar
+
+```
+MIT License
+
+Copyright (c) 2013 GitHub Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -288,7 +342,7 @@ SOFTWARE.
 
 ## Apache License 2.0
 
-### PGlite
+### Playwright
 
 ```
                                  Apache License
@@ -467,7 +521,7 @@ SOFTWARE.
 
    END OF TERMS AND CONDITIONS
 
-   Copyright 2024 Electric SQL Limited
+   Copyright Microsoft Corporation
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
@@ -681,11 +735,16 @@ SOFTWARE.
 ## Notice
 
 This project includes software developed at:
-- Microsoft Corporation (Monaco Editor, TypeScript)
+- Microsoft Corporation (Monaco Editor, TypeScript, Playwright)
 - Meta Platforms, Inc. (React, React DOM)
-- Electric SQL Limited (PGlite)
 - OpenJS Foundation (ESLint)
-- Tailwind Labs, Inc. (Tailwind CSS)
+- Yusuke Wada and Hono contributors (Hono, @hono/node-server)
+- Brian Carlson and contributors (pg)
+- TJ Holowaychuk (Commander.js)
+- GitHub Inc. (keytar)
+- Yuxi (Evan) You and Vite contributors (Vite)
+- Anthony Fu, Matias Capeletto and Vitest contributors (Vitest)
+- rawsql-ts contributors (rawsql-ts)
 - And other contributors as listed above
 
 The full license texts above supersede any summary or reference to licenses found elsewhere in this project.

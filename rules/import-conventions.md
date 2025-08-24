@@ -23,7 +23,7 @@ const { CteComposer } = require('../../utils/cte-composer');
 - Type definitions and interfaces
 
 **When to use dynamic imports (rare)**:
-- Large libraries (>500KB) like Monaco Editor, PGlite
+- Large libraries (>500KB) like Monaco Editor
 - Conditional features (admin panels, optional features)
 - Route-based code splitting
 - Heavy computation libraries used rarely
@@ -34,7 +34,6 @@ import { CteComposer } from '../../utils/cte-composer';
 import { formatDate } from './utils';
 
 // ✅ Dynamic import ONLY for large libraries
-const { PGlite } = await import('@electric-sql/pglite'); // ~2MB library
 const monaco = await import('monaco-editor'); // ~5MB library
 
 // ❌ AVOID: Dynamic import for small utilities
@@ -42,7 +41,7 @@ const { CteComposer } = await import('../../utils/cte-composer'); // Wrong!
 ```
 
 ## Import Rules
-- Static imports only (no dynamic imports for GitHub Pages)
+- Prefer static imports for better bundling
 - Order: Node.js built-ins → External libraries → Internal modules (@aliases) → Relative imports
 
 ```typescript

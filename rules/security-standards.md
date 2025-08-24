@@ -55,18 +55,20 @@ function getStoredData<T>(key: string, validator: (data: unknown) => T): T | nul
 
 ## SQL Security & Environment
 ```typescript
-// PGlite: SQL validation only
-const db = new PGlite();
-try {
-  await db.exec(userSql); // Validate syntax only
-} catch (error) {
-  throw new ValidationError('Invalid SQL syntax');
-}
-// FORBIDDEN: CREATE/INSERT/DROP operations
+// PostgreSQL: Use parameterized queries
+import { Pool } from 'pg';
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+// ✅ Safe: Parameterized query
+const result = await pool.query('SELECT * FROM users WHERE id = $1', [userId]);
+
+// ❌ Dangerous: String concatenation
+const unsafeQuery = `SELECT * FROM users WHERE id = ${userId}`;
 
 // No hardcoded secrets
-const API_URL = process.env.VITE_API_URL || 'https://api.example.com';
-// Note: GitHub Pages = all config is public
+const API_URL = process.env.API_URL || 'http://localhost:3013';
+// Note: CLI application - secure credential management required
 
 // Secure error messages - generic for users, detailed for logs
 function authenticateUser(credentials: LoginCredentials): User {

@@ -63,7 +63,7 @@ import * as keytar from 'keytar';
 
 // ✅ SECURE: OS keyring storage
 export class SecureCredentialManager {
-  private readonly SERVICE_NAME = 'zosql-editor';
+  private readonly SERVICE_NAME = 'sabisql';
   
   async saveCredentials(connectionName: string, username: string, password: string): Promise<void> {
     const account = `${connectionName}:${username}`;

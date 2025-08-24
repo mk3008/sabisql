@@ -9,7 +9,7 @@
 - `npm run package` - Prepare package for npm publish
 
 ### Testing & Quality
-- `npm run test` / `test:run` / `test:ui` - Testing options (Jest + Playwright)
+- `npm run test` / `test:run` / `test:ui` - Testing options (Vitest + Playwright)
 - `npm run test:e2e` - Playwright E2E tests for CLI interface
 - `npm run lint` / `lint:fix` - ESLint checks
 - `tsc --noEmit` - Type checking only
@@ -24,22 +24,22 @@
 
 ### Package Structure
 ```
-zosql-editor/
-├── bin/zosql-editor.js      # CLI entry point
+sabisql/
+├── dist/cli.js              # CLI entry point
 ├── dist/                    # Built application
-├── lib/                     # Core library files
+├── src/                     # Source files
 └── package.json             # npm package config
 ```
 
 ### CLI Development
-- **Entry Point**: `bin/zosql-editor.js`
-- **Server**: Express server for local web interface
-- **Port**: Default 3000, configurable via `--port` flag
+- **Entry Point**: `dist/cli.js`
+- **Server**: Hono server for local web interface
+- **Port**: Dynamic port discovery (default 3013)
 
 ### Environment Config
-- **Connection Config**: `~/.zosql/connections.json` (PostgreSQL connections)
-- **App Config**: `~/.zosql/config.json` (application settings)
-- **Security**: Use OS keyring for password storage
+- **Connection Config**: Local configuration files (PostgreSQL connections)
+- **App Config**: `sabisql.config.json` (application settings)
+- **Security**: Secure credential handling
 
 ### Path Aliases  
 - `@/` → `./src/`, `@core/` → `./src/core/`, `@adapters/` → `./src/adapters/`
@@ -55,31 +55,27 @@ npm install
 npm link
 
 # Run CLI locally
-zosql-editor --host localhost --port 5432 --database mydb
+sabisql
 
 # Development server (without CLI)
 npm run dev
 ```
 
 ### Logging System
-- **Files**: `~/.zosql/logs/debug.log`, `~/.zosql/logs/error.log`, `~/.zosql/logs/query.log`
-- **Control**: CLI flags `--verbose`, `--quiet`, `--log-level`
+- **Console**: Development logging to console
+- **Control**: Environment variables for log levels
 - **Security**: Never log passwords or connection strings
 
 ### Key Technologies
 - **rawsql-ts** + **PostgreSQL**: SQL processing → See `rules/sql-processing-rules.md`
 - **node-postgres (pg)**: PostgreSQL connection management
 - **Monaco Editor**: SQL editing → See `rules/monaco-editor-rules.md` (overview with specialized sub-files)  
-- **Express**: Local web server for UI
-- **Commander.js**: CLI argument parsing
-- **keytar**: OS keyring integration for secure credentials
+- **Hono**: HTTP server framework for API
+- **React**: Frontend UI framework
+- **Vite**: Build tool and development server
 
 ### Security Requirements
-- **Credential Storage**: OS keyring (keytar) or runtime input only
-- **File Permissions**: Config files must be 600 (owner read/write only)
+- **Credential Storage**: Secure connection management
+- **File Permissions**: Config files with appropriate permissions
 - **SSL/TLS**: Required for production PostgreSQL connections
 - **Input Validation**: All connection parameters validated → See `rules/postgresql-security-rules.md`
-
-### Legacy Reference
-- **GitHub Pages Version**: Preserved in `src_githubpages/` for reference
-- **PGlite Implementation**: Available for studying browser-based SQL execution patterns

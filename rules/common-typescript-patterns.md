@@ -1,6 +1,6 @@
 # Common TypeScript Patterns
 
-Essential TypeScript patterns for zosql.
+Essential TypeScript patterns for SabiSQL.
 
 ## Type Safety Enforcement
 

@@ -1,153 +1,69 @@
-# sabisql
+# SabiSQL
 
-**[🚀 Live Site](https://mk3008.github.io/sabisql)** | **[🎮 Demo Mode](https://mk3008.github.io/sabisql/#demo)**
-
-> **Live Site**: Start with a blank workspace, upload your SQL files  
-> **Demo Mode**: Try pre-loaded sample data and queries
+**PostgreSQL Query Editor and Database Management CLI Tool**
 
 ## Overview
 
-sabisql is a powerful SQL debugging tool that supports decomposition and composition of SQL statements. It provides a modularized SQL development environment for efficiently developing and testing complex SQL statements with CTEs (Common Table Expressions).
+SabiSQL is a PostgreSQL query editor and database management tool distributed as an npm CLI package. It provides a web-based interface for SQL development with real PostgreSQL connections, supporting file-based SQL workspace management and query execution.
 
 ## Features
 
-- **SQL Decomposition & Composition**: Modularize complex SQL statements using CTE-based approach, enabling partial execution and testing
-- **Real-time Execution**: Instant query execution in a browser-based PostgreSQL environment using PGlite
-- **Interactive Editor**: Advanced SQL editing capabilities with Monaco Editor (syntax highlighting, auto-completion)
-- **Filter Condition Management**: Dynamic WHERE condition combinations and testing
-- **Test Data Management**: CTE-format test data definition and management
+- **PostgreSQL Query Editor**: Web-based SQL editor with syntax highlighting and auto-completion
+- **Database Connection Management**: Secure PostgreSQL connection handling with credential management
+- **File-based SQL Workspace**: Organize and manage SQL queries in files with version control
+- **Query Results Display**: Tabular results view with export capabilities (CSV, JSON)
+- **Real-time Query Execution**: Execute SQL against live PostgreSQL databases
 - **SQL Formatting**: Automatic SQL formatting with unified code style
 
-## Demo Mode Usage
+## Installation and Usage
 
-To try sabisql with sample data, visit the **[Demo Mode](https://mk3008.github.io/sabisql/#demo)** which provides a pre-configured workspace with sample tables and queries. Follow these steps to explore the features:
+### Prerequisites
 
-### 1. Try Query Execution
+- Node.js >= 18.0.0
+- npm >= 9.0.0  
+- PostgreSQL server >= 12.0.0
 
-1. Click the **Run** button in the top-left corner
-2. Check the query results in the Result panel at the bottom
-3. The execution result of the default SQL (`SELECT user_id, name FROM users;`) will be displayed
+### Installation
 
-### 2. Modify Filter Conditions
+```bash
+# Global installation
+npm install -g sabisql
 
-1. Open the **Conditions** tab on the right side
-2. Edit the Filter Conditions content (e.g., `{"name": {"ilike": "%a%"}}`)
-3. Click the **Run** button to see results with the applied filter
-
-#### Filter Conditions Specification
-
-Filter Conditions use the rawsql-ts specification and support various operators for dynamic WHERE clause generation:
-
-**Empty Conditions (ignored):**
-```json
-{
-  "user_id": {},
-  "name": {},
-  "status": {}
-}
+# Start SabiSQL
+sabisql
 ```
-Generated SQL: No WHERE clause added (empty conditions are ignored)
 
-**Basic Operators:**
-```json
-{
-  "user_id": {"=": 123},
-  "age": {">": 18, "<=": 65},
-  "status": {"!=": "inactive"}
-}
-```
-Generated SQL: `WHERE user_id = $1 AND age > $2 AND age <= $3 AND status != $4`
+### Basic Usage
 
-**Text Search:**
-```json
-{
-  "name": {"ilike": "%john%"},
-  "description": {"like": "important%"}
-}
-```
-Generated SQL: `WHERE name ILIKE $1 AND description LIKE $2`
-
-**Array Operations:**
-```json
-{
-  "status": {"in": ["active", "pending"]},
-  "tags": {"any": ["urgent", "priority"]}
-}
-```
-Generated SQL: `WHERE status IN ($1, $2) AND tags = ANY($3)`
-
-**Range Conditions:**
-```json
-{
-  "price": {"min": 10, "max": 100}
-}
-```
-Generated SQL: `WHERE price >= $1 AND price <= $2`
-
-**Complex Logical Operations:**
-```json
-{
-  "premium_or_high_score": {
-    "or": [
-      {"column": "type", "=": "premium"},
-      {"column": "score", ">": 80}
-    ]
-  }
-}
-```
-Generated SQL: `WHERE (type = $1 OR score > $2)`
-
-Note: The key `premium_or_high_score` is used as a condition group name and doesn't appear in the generated SQL.
-
-**Multiple Conditions (automatically combined with AND):**
-```json
-{
-  "name": {"ilike": "%john%"},
-  "age": {">": 18},
-  "status": {"in": ["active", "verified"]}
-}
-```
-Generated SQL: `WHERE name ILIKE $1 AND age > $2 AND status IN ($3, $4)`
-
-### 3. Change Test Data
-
-1. Open the **data** tab at the top
-2. Edit the CTE-format test data:
-   ```sql
-   with users(user_id, name) as (
-     values
-       (1::bigint, 'alice'::text),
-       (2::bigint, 'bob'::text),
-       (3::bigint, 'adam'::text)
-   )
-   ```
-3. Click the **Run** button to see results with the new test data
+1. **Launch SabiSQL**: Run `sabisql` command to start the web interface
+2. **Database Connection**: Configure PostgreSQL connection in the left sidebar
+3. **SQL File Management**: Organize SQL queries in the file system
+4. **Query Execution**: Edit SQL in the editor and execute with the Execute button
+5. **Results Review**: View query results in the bottom panel, export to CSV/JSON formats
 
 ## Development Environment Setup
 
 ```bash
+# Clone repository
+git clone <repository-url>
+cd sabisql
+
 # Install dependencies
 npm install
 
-# Start development server
+# Start development server (both frontend and backend)
 npm run dev
 
-# Access http://localhost:3000 in your browser
+# Separate development (run in different terminals)
+npm run dev:backend  # Backend server
+npm run dev:frontend # Frontend development server
 ```
-
-### Basic Workflow
-
-1. **Load SQL File**: Upload local .sql files
-2. **CTE Decomposition**: Complex SQL is automatically decomposed using CTE-based approach
-3. **Partial Execution**: Execute and test each CTE and final results individually
-4. **Condition Adjustment**: Test dynamic WHERE conditions with Filter Conditions
-5. **Data Adjustment**: Run various test cases with Test Values
 
 ### Quality Checks
 
 ```bash
 # Type checking
-npm run typecheck
+npm run type-check
 
 # Linting
 npm run lint
@@ -155,25 +71,32 @@ npm run lint
 # Run tests
 npm run test
 
-# Integrated quality check
-npm run quality
+# E2E tests
+npm run test:e2e
+
+# Build
+npm run build
 ```
 
 ## Third-Party Libraries and Licenses
 
 ### Main Dependencies
 
-- **[rawsql-ts](https://github.com/hurui200320/rawsql-ts)**: SQL parsing and decomposition engine (MIT License)
-- **[@electric-sql/pglite](https://github.com/electric-sql/pglite)**: In-browser PostgreSQL (Apache License 2.0)
+- **[Hono](https://github.com/honojs/hono)**: Fast HTTP server framework (MIT License)
+- **[@hono/node-server](https://github.com/honojs/node-server)**: Hono Node.js adapter (MIT License)
+- **[rawsql-ts](https://github.com/hurui200320/rawsql-ts)**: SQL parsing engine (MIT License)
+- **[pg](https://github.com/brianc/node-postgres)**: PostgreSQL Node.js client (MIT License)
 - **[Monaco Editor](https://github.com/microsoft/monaco-editor)**: Advanced code editor (MIT License)
 - **[React](https://github.com/facebook/react)**: UI library (MIT License)
-- **[Tailwind CSS](https://github.com/tailwindlabs/tailwindcss)**: CSS framework (MIT License)
+- **[Commander.js](https://github.com/tj/commander.js)**: CLI framework (MIT License)
+- **[keytar](https://github.com/atom/node-keytar)**: OS keyring integration (MIT License)
 
 ### Development & Testing Dependencies
 
 - **[TypeScript](https://github.com/microsoft/TypeScript)**: Type-safe JavaScript (Apache License 2.0)
 - **[Vite](https://github.com/vitejs/vite)**: Build tool (MIT License)
 - **[Vitest](https://github.com/vitest-dev/vitest)**: Testing framework (MIT License)
+- **[Playwright](https://github.com/microsoft/playwright)**: E2E testing framework (Apache License 2.0)
 - **[ESLint](https://github.com/eslint/eslint)**: JavaScript/TypeScript linter (MIT License)
 
 **Detailed License Terms**: For complete license terms of each library, please refer to [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md).
@@ -184,8 +107,8 @@ MIT License - See [LICENSE](./LICENSE) file for details.
 
 ## Development & Contributing
 
-This project is built with TypeScript + React + Vite. For contributors, please check the following:
+This project is built with TypeScript + React + Vite + Hono. For contributors, please check the following:
 
-- Pre-implementation quality checks: `npm run quality`
+- Pre-implementation quality checks: `npm run ci:essential`
 - Pre-commit hooks: Automatic linting and testing with Husky
-- Architecture: Hexagonal Architecture + MVVM pattern
+- Architecture: Functional architecture with clean separation of concerns

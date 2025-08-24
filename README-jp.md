@@ -1,153 +1,69 @@
-# sabisql
+# SabiSQL
 
-**[🚀 ライブサイト](https://mk3008.github.io/sabisql)** | **[🎮 デモモード](https://mk3008.github.io/sabisql/#demo)**
-
-> **ライブサイト**: 空のワークスペースから開始、SQLファイルをアップロード  
-> **デモモード**: 事前設定されたサンプルデータとクエリを試用
+**PostgreSQLクエリエディタとデータベース管理CLIツール**
 
 ## 概要
 
-sabisqlは、SQL文の分解・構成を支援するSQLデバッグツールです。複雑なCTE（Common Table Expression）を含むSQL文を効率的に開発・テストできるモジュラー化されたSQL開発環境を提供します。
+SabiSQLは、PostgreSQL専用のクエリエディタとデータベース管理ツールです。npm CLIパッケージとして配布され、実際のPostgreSQLデータベースに接続してSQL開発を支援するWebベースのインターフェースを提供します。
 
 ## 特徴
 
-- **SQL分解・構成**: 複雑なSQL文をCTEベースでモジュール化し、部分的な実行・テストが可能
-- **リアルタイム実行**: PGliteを使用したブラウザ内PostgreSQL環境での即座なクエリ実行
-- **インタラクティブエディタ**: Monaco Editorによる高度なSQL編集機能（シンタックスハイライト、自動補完）
-- **フィルター条件管理**: 動的なWHERE条件の組み合わせとテスト
-- **テストデータ管理**: CTE形式でのテストデータ定義と管理
-- **SQL整形**: 統一されたコードスタイルでのSQL自動整形
+- **PostgreSQLクエリエディタ**: シンタックスハイライトと自動補完機能付きのWebベースSQLエディタ
+- **データベース接続管理**: 安全なPostgreSQL接続処理と認証情報管理
+- **ファイルベースSQLワークスペース**: SQLクエリをファイル形式で整理・管理
+- **クエリ結果表示**: テーブル形式での結果表示とエクスポート機能（CSV、JSON）
+- **リアルタイムクエリ実行**: 実際のPostgreSQLデータベースでのSQL実行
+- **SQL自動整形**: 統一されたコードスタイルでのSQL自動整形
 
-## デモモードの使い方
+## インストールと使用方法
 
-サンプルデータでzosqlを試すには、**[デモモード](https://mk3008.github.io/zosql/#demo)**にアクセスしてください。サンプルテーブルとクエリが事前設定されたワークスペースで、以下の手順で機能を体験できます：
+### 前提条件
 
-### 1. クエリ実行を試す
+- Node.js >= 18.0.0
+- npm >= 9.0.0
+- PostgreSQL server >= 12.0.0
 
-1. 画面左上の **Run** ボタンをクリック
-2. 下部のResult画面でクエリ結果を確認
-3. デフォルトのSQL（`SELECT user_id, name FROM users;`）の実行結果が表示されます
+### インストール
 
-### 2. Filter Conditionsを変更する
+```bash
+# グローバルインストール
+npm install -g sabisql
 
-1. 画面右側の **Conditions** タブを開く
-2. Filter Conditionsの内容を編集（例：`{"name": {"ilike": "%a%"}}`）
-3. **Run** ボタンでフィルター適用後の結果を確認
-
-#### Filter Conditions仕様
-
-Filter Conditionsはrawsql-tsの仕様を使用し、動的なWHERE句生成のためのさまざまな演算子をサポートしています：
-
-**空の条件（無視される）：**
-```json
-{
-  "user_id": {},
-  "name": {},
-  "status": {}
-}
+# SabiSQLの起動
+sabisql
 ```
-生成されるSQL: WHERE句は追加されません（空の条件は無視されます）
 
-**基本演算子：**
-```json
-{
-  "user_id": {"=": 123},
-  "age": {">": 18, "<=": 65},
-  "status": {"!=": "inactive"}
-}
-```
-生成されるSQL: `WHERE user_id = $1 AND age > $2 AND age <= $3 AND status != $4`
+### 基本的な使用方法
 
-**テキスト検索：**
-```json
-{
-  "name": {"ilike": "%john%"},
-  "description": {"like": "important%"}
-}
-```
-生成されるSQL: `WHERE name ILIKE $1 AND description LIKE $2`
-
-**配列操作：**
-```json
-{
-  "status": {"in": ["active", "pending"]},
-  "tags": {"any": ["urgent", "priority"]}
-}
-```
-生成されるSQL: `WHERE status IN ($1, $2) AND tags = ANY($3)`
-
-**範囲条件：**
-```json
-{
-  "price": {"min": 10, "max": 100}
-}
-```
-生成されるSQL: `WHERE price >= $1 AND price <= $2`
-
-**複雑な論理演算：**
-```json
-{
-  "premium_or_high_score": {
-    "or": [
-      {"column": "type", "=": "premium"},
-      {"column": "score", ">": 80}
-    ]
-  }
-}
-```
-生成されるSQL: `WHERE (type = $1 OR score > $2)`
-
-注: キー `premium_or_high_score` は条件グループ名として使用され、生成されるSQLには現れません。
-
-**複数条件（自動的にANDで結合）：**
-```json
-{
-  "name": {"ilike": "%john%"},
-  "age": {">": 18},
-  "status": {"in": ["active", "verified"]}
-}
-```
-生成されるSQL: `WHERE name ILIKE $1 AND age > $2 AND status IN ($3, $4)`
-
-### 3. テストデータを変更する
-
-1. 画面上部の **data** タブを開く
-2. CTE形式のテストデータを編集
-   ```sql
-   with users(user_id, name) as (
-     values
-       (1::bigint, 'alice'::text),
-       (2::bigint, 'bob'::text),
-       (3::bigint, 'adam'::text)
-   )
-   ```
-3. **Run** ボタンで新しいテストデータでの結果を確認
+1. **SabiSQLの起動**: `sabisql` コマンドでWebインターフェースを起動
+2. **データベース接続**: 左サイドバーでPostgreSQL接続を設定
+3. **SQLファイル管理**: ファイルシステムでSQLクエリを整理
+4. **クエリ実行**: エディタでSQLを編集し、Executeボタンで実行
+5. **結果確認**: 下部パネルでクエリ結果を確認、CSV/JSON形式でエクスポート可能
 
 ## 開発環境のセットアップ
 
 ```bash
+# リポジトリのクローン
+git clone <repository-url>
+cd sabisql
+
 # 依存関係のインストール
 npm install
 
-# 開発サーバーの起動
+# 開発サーバーの起動（フロントエンドとバックエンド両方）
 npm run dev
 
-# ブラウザで http://localhost:3000 にアクセス
+# 分離した開発（別々のターミナルで実行）
+npm run dev:backend  # バックエンドサーバー
+npm run dev:frontend # フロントエンド開発サーバー
 ```
-
-### 基本的なワークフロー
-
-1. **SQLファイルの読み込み**: ローカルの.sqlファイルをアップロード
-2. **CTE分解**: 複雑なSQLが自動的にCTEベースで分解される
-3. **部分実行**: 各CTEや最終結果を個別に実行・テスト
-4. **条件調整**: Filter Conditionsで動的WHERE条件をテスト
-5. **データ調整**: Test Valuesでさまざまなテストケースを実行
 
 ### 品質チェック
 
 ```bash
 # 型チェック
-npm run typecheck
+npm run type-check
 
 # リント
 npm run lint
@@ -155,25 +71,32 @@ npm run lint
 # テスト実行
 npm run test
 
-# 統合品質チェック
-npm run quality
+# E2Eテスト
+npm run test:e2e
+
+# ビルド
+npm run build
 ```
 
 ## 使用ライブラリとライセンス
 
 ### 主要依存関係
 
-- **[rawsql-ts](https://github.com/hurui200320/rawsql-ts)**: SQL解析・分解エンジン（MIT License）
-- **[@electric-sql/pglite](https://github.com/electric-sql/pglite)**: ブラウザ内PostgreSQL（Apache License 2.0）
+- **[Hono](https://github.com/honojs/hono)**: 高速HTTPサーバーフレームワーク（MIT License）
+- **[@hono/node-server](https://github.com/honojs/node-server)**: HonoのNode.jsアダプター（MIT License）
+- **[rawsql-ts](https://github.com/hurui200320/rawsql-ts)**: SQL解析エンジン（MIT License）
+- **[pg](https://github.com/brianc/node-postgres)**: PostgreSQL Node.jsクライアント（MIT License）
 - **[Monaco Editor](https://github.com/microsoft/monaco-editor)**: 高機能コードエディタ（MIT License）
 - **[React](https://github.com/facebook/react)**: UIライブラリ（MIT License）
-- **[Tailwind CSS](https://github.com/tailwindlabs/tailwindcss)**: CSSフレームワーク（MIT License）
+- **[Commander.js](https://github.com/tj/commander.js)**: CLIフレームワーク（MIT License）
+- **[keytar](https://github.com/atom/node-keytar)**: OSキーリング統合（MIT License）
 
 ### 開発・テスト依存関係
 
 - **[TypeScript](https://github.com/microsoft/TypeScript)**: 型安全JavaScript（Apache License 2.0）
 - **[Vite](https://github.com/vitejs/vite)**: ビルドツール（MIT License）
 - **[Vitest](https://github.com/vitest-dev/vitest)**: テストフレームワーク（MIT License）
+- **[Playwright](https://github.com/microsoft/playwright)**: E2Eテストフレームワーク（Apache License 2.0）
 - **[ESLint](https://github.com/eslint/eslint)**: JavaScript/TypeScriptリンター（MIT License）
 
 **詳細なライセンス条項**: 各ライブラリの完全なライセンス条項については [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md) をご確認ください。
