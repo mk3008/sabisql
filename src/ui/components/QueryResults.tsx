@@ -3,7 +3,7 @@
  * Displays SQL query results in tabular format with export functionality
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 
 export interface QueryResultsProps {
@@ -30,9 +30,16 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   const [currentPage, setCurrentPage] = useState(0);
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
   
   
   const pageSize = 50;
+
+  // Reset selection when results change
+  useEffect(() => {
+    setSelectedRowIndex(null);
+    setCurrentPage(0);
+  }, [results]);
 
   // Sort and paginate data
   const processedData = useMemo(() => {
@@ -72,6 +79,13 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       setSortDirection('asc');
     }
     setCurrentPage(0);
+    setSelectedRowIndex(null); // ソート時に選択をクリア
+  };
+
+  const handleRowSelect = (globalRowIndex: number) => {
+    setSelectedRowIndex(prevSelected => 
+      prevSelected === globalRowIndex ? null : globalRowIndex
+    );
   };
 
   const handleExportCSV = () => {
@@ -163,7 +177,8 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       width: '100%',
       borderCollapse: 'collapse' as const,
       fontSize: theme.typography.fontSize.sm,
-      fontFamily: theme.typography.fontFamily
+      fontFamily: theme.typography.fontFamily,
+      tableLayout: 'fixed' as const
     },
     headerCell: {
       padding: theme.spacing.sm,
@@ -185,6 +200,55 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       overflow: 'hidden',
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap' as const
+    },
+    rowNumberHeaderCell: {
+      padding: theme.spacing.sm,
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.text,
+      fontWeight: theme.typography.fontWeight.semibold,
+      border: `1px solid ${theme.colors.border}`,
+      position: 'sticky' as const,
+      top: 0,
+      width: '60px',
+      minWidth: '60px',
+      textAlign: 'center' as const,
+      userSelect: 'none' as const
+    },
+    rowNumberCell: {
+      padding: theme.spacing.sm,
+      border: `1px solid ${theme.colors.border}`,
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.textSecondary,
+      width: '60px',
+      minWidth: '60px',
+      textAlign: 'center' as const,
+      cursor: 'pointer',
+      userSelect: 'none' as const,
+      fontFamily: 'monospace',
+      fontSize: theme.typography.fontSize.sm
+    },
+    rowNumberCellSelected: {
+      backgroundColor: theme.colors.accent,
+      color: '#ffffff',
+      fontWeight: theme.typography.fontWeight.semibold
+    },
+    selectedRow: {
+      backgroundColor: `${theme.colors.accent}20`
+    },
+    dummyHeaderCell: {
+      padding: 0,
+      backgroundColor: theme.colors.surface,
+      border: `1px solid ${theme.colors.border}`,
+      position: 'sticky' as const,
+      top: 0,
+      width: 'auto',
+      minWidth: '50px'
+    },
+    dummyCell: {
+      padding: 0,
+      border: `1px solid ${theme.colors.border}`,
+      width: 'auto',
+      minWidth: '50px'
     },
     pagination: {
       display: 'flex',
@@ -276,6 +340,11 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
               <table style={resultsStyles.table}>
                 <thead>
                   <tr>
+                    {/* 行番号列ヘッダー */}
+                    <th style={resultsStyles.rowNumberHeaderCell}>
+                      #
+                    </th>
+                    {/* データ列ヘッダー */}
                     {(results.columns?.length ? results.columns : Object.keys(results.rows[0])).map((column) => {
                       const columnName = typeof column === 'string' ? column : column.name;
                       return (
@@ -289,26 +358,58 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                         </th>
                       );
                     })}
+                    {/* ダミー列ヘッダー */}
+                    <th style={resultsStyles.dummyHeaderCell}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {processedData.data.map((row, index) => (
-                    <tr key={index}>
-                      {(results.columns?.length ? results.columns : Object.keys(results.rows[0])).map((column) => {
-                        const columnName = typeof column === 'string' ? column : column.name;
-                        const value = row[columnName];
-                        return (
-                          <td
-                            key={columnName}
-                            style={resultsStyles.cell}
-                            title={formatCellValue(value)}
-                          >
-                            {formatCellValue(value)}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+                  {processedData.data.map((row, index) => {
+                    const globalRowIndex = currentPage * pageSize + index;
+                    const isSelected = selectedRowIndex === globalRowIndex;
+                    
+                    return (
+                      <tr 
+                        key={index}
+                        style={isSelected ? { ...resultsStyles.selectedRow } : {}}
+                      >
+                        {/* 行番号列 */}
+                        <td
+                          style={{
+                            ...resultsStyles.rowNumberCell,
+                            ...(isSelected ? resultsStyles.rowNumberCellSelected : {})
+                          }}
+                          onClick={() => handleRowSelect(globalRowIndex)}
+                          title={`Select row ${globalRowIndex + 1}`}
+                        >
+                          {globalRowIndex + 1}
+                        </td>
+                        {/* データ列 */}
+                        {(results.columns?.length ? results.columns : Object.keys(results.rows[0])).map((column) => {
+                          const columnName = typeof column === 'string' ? column : column.name;
+                          const value = row[columnName];
+                          return (
+                            <td
+                              key={columnName}
+                              style={{
+                                ...resultsStyles.cell,
+                                ...(isSelected ? resultsStyles.selectedRow : {})
+                              }}
+                              title={formatCellValue(value)}
+                            >
+                              {formatCellValue(value)}
+                            </td>
+                          );
+                        })}
+                        {/* ダミー列 */}
+                        <td 
+                          style={{
+                            ...resultsStyles.dummyCell,
+                            ...(isSelected ? resultsStyles.selectedRow : {})
+                          }}
+                        ></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -321,7 +422,10 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                 </div>
                 <div style={{ display: 'flex', gap: theme.spacing.sm }}>
                   <button
-                    onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+                    onClick={() => {
+                      setCurrentPage(prev => Math.max(0, prev - 1));
+                      setSelectedRowIndex(null); // ページ変更時に選択をクリア
+                    }}
                     disabled={currentPage === 0}
                     style={{
                       ...resultsStyles.button,
@@ -335,7 +439,10 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                     Page {currentPage + 1} of {processedData.totalPages}
                   </span>
                   <button
-                    onClick={() => setCurrentPage(prev => Math.min(processedData.totalPages - 1, prev + 1))}
+                    onClick={() => {
+                      setCurrentPage(prev => Math.min(processedData.totalPages - 1, prev + 1));
+                      setSelectedRowIndex(null); // ページ変更時に選択をクリア
+                    }}
                     disabled={currentPage >= processedData.totalPages - 1}
                     style={{
                       ...resultsStyles.button,
