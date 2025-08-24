@@ -10,6 +10,7 @@ import { ServersList } from './ServersList';
 import { FileList } from './FileList';
 import { AddServerForm } from './AddServerForm';
 import { ConnectionConfig } from '@core/entities/connection';
+import { apiCall } from '../utils/api';
 
 export interface SidebarProps {
   readonly onConnect?: (config: ConnectionConfig) => Promise<void>;
@@ -215,8 +216,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const handleAddFile = useCallback(async () => {
     try {
       // Get existing files to determine next number
-      const listResponse = await fetch('/api/sql-files');
-      const listResult = await listResponse.json();
+      const listResult = await apiCall<{success: boolean; files?: {name: string}[]; error?: string}>('/api/sql-files');
       
       let nextNumber = 1;
       if (listResult.success && listResult.files) {
@@ -237,25 +237,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       // Create new SQL file with basic content
       const defaultContent = `-- ${fileName}\n-- Created: ${new Date().toLocaleString()}\n\n-- Write your SQL queries here\nSELECT 'Hello, World!' AS message;\n`;
       
-      const response = await fetch('/api/sql-files', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: fileName,
-          content: defaultContent
-        })
+      const result = await apiCall<{success: boolean; file?: {name: string}; error?: string}>('/api/sql-files', {
+        name: fileName,
+        content: defaultContent
+      }, {
+        method: 'POST'
       });
       
-      const result = await response.json();
-      
       if (result.success) {
-        console.log('File created successfully:', result.filename);
+        console.log('File created successfully:', result.file?.name);
         // Trigger FileList refresh
         setFileListRefreshTrigger(prev => prev + 1);
       } else {
-        console.error('Failed to create file:', result.message);
+        console.error('Failed to create file:', result.error);
       }
     } catch (error) {
       console.error('Error creating file:', error);

@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon } from './icons/VscIcon';
 import { ContextMenu, ContextMenuItem } from './ContextMenu';
+import { apiCall } from '../utils/api';
 
 interface SqlFile {
   readonly name: string;
@@ -50,12 +51,11 @@ export const FileList: React.FC<FileListProps> = ({
       setIsLoading(true);
       setError(null);
 
-      const response = await fetch('/api/sql-files');
-      const result = await response.json();
+      const result = await apiCall<{success: boolean; files?: {name: string; path: string; lastModified: string; size: number}[]; error?: string}>('/api/sql-files');
 
       if (result.success) {
         // Convert lastModified strings to Date objects
-        const files = (result.files || []).map((file: { name: string; path: string; lastModified: string; size: number }) => ({
+        const files: SqlFile[] = (result.files || []).map((file) => ({
           ...file,
           lastModified: new Date(file.lastModified)
         }));
@@ -116,17 +116,15 @@ export const FileList: React.FC<FileListProps> = ({
       case 'delete':
         if (window.confirm(`Are you sure you want to delete "${file.name}"?`)) {
           try {
-            const response = await fetch(`/api/sql-files/${encodeURIComponent(file.name)}`, {
+            const result = await apiCall<{success: boolean; error?: string}>(`/api/sql-files/${encodeURIComponent(file.name)}`, undefined, {
               method: 'DELETE'
             });
-            
-            const result = await response.json();
             
             if (result.success) {
               loadFiles(); // Refresh file list
             } else {
-              console.error('Failed to delete file:', result.message);
-              alert('Failed to delete file: ' + result.message);
+              console.error('Failed to delete file:', result.error);
+              alert('Failed to delete file: ' + result.error);
             }
           } catch (error) {
             console.error('Error deleting file:', error);
@@ -148,23 +146,17 @@ export const FileList: React.FC<FileListProps> = ({
     }
 
     try {
-      const response = await fetch(`/api/sql-files/${encodeURIComponent(editingFile)}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          newName: editingName.trim()
-        })
+      const result = await apiCall<{success: boolean; error?: string}>(`/api/sql-files/${encodeURIComponent(editingFile)}`, {
+        newName: editingName.trim()
+      }, {
+        method: 'PUT'
       });
-      
-      const result = await response.json();
       
       if (result.success) {
         loadFiles(); // Refresh file list
       } else {
-        console.error('Failed to rename file:', result.message);
-        alert('Failed to rename file: ' + result.message);
+        console.error('Failed to rename file:', result.error);
+        alert('Failed to rename file: ' + result.error);
       }
     } catch (error) {
       console.error('Error renaming file:', error);

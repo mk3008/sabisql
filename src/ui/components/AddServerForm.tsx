@@ -8,6 +8,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon } from './icons/VscIcon';
 import './icons/VscIcon.css';
 import { ConnectionConfig } from '@core/entities/connection';
+import { apiCall } from '../utils/api';
 
 interface ConnectionFormData {
   serverName: string;
@@ -101,20 +102,19 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
       setIsTestingConnection(true);
       setError(null);
 
-      const response = await fetch('/api/query/test-connection', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          host: formData.host.trim(),
-          port,
-          database: formData.database.trim(),
-          user: formData.user.trim(),
-          password: formData.password,
-          ssl: formData.ssl
-        })
-      });
+      const requestData = {
+        host: formData.host.trim(),
+        port,
+        database: formData.database.trim(),
+        user: formData.user.trim(),
+        password: formData.password,
+        ssl: formData.ssl
+      };
+      console.log('🔐 Sending test-connection request:', requestData);
 
-      const result = await response.json();
+      const result = await apiCall<{success: boolean; error?: string}>('/api/query/test-connection', requestData, {
+        method: 'POST'
+      });
 
       if (result.success) {
         setIsTestPassed(true);
@@ -140,22 +140,18 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
       setIsSaving(true);
       setError(null);
 
-      const response = await fetch('/api/connections/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(isEditMode ? { id: editingServer.id } : {}),
-          name: formData.serverName.trim() || `${formData.user}@${formData.host}`,
-          host: formData.host.trim(),
-          port: parseInt(formData.port, 10),
-          database: formData.database.trim(),
-          user: formData.user.trim(),
-          password: formData.password,
-          ssl: formData.ssl
-        })
+      const result = await apiCall<{success: boolean; error?: string}>('/api/connections/save', {
+        ...(isEditMode ? { id: editingServer.id } : {}),
+        name: formData.serverName.trim() || `${formData.user}@${formData.host}`,
+        host: formData.host.trim(),
+        port: parseInt(formData.port, 10),
+        database: formData.database.trim(),
+        user: formData.user.trim(),
+        password: formData.password,
+        ssl: formData.ssl
+      }, {
+        method: 'POST'
       });
-
-      const result = await response.json();
 
       if (result.success) {
         // Reset form and close

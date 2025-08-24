@@ -8,6 +8,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { ConnectionConfig } from '@core/entities/connection';
 import { VscIcon } from './icons/VscIcon';
 import './icons/VscIcon.css';
+import { apiCall } from '../utils/api';
 
 export interface ConnectionPanelProps {
   readonly connectionConfig: ConnectionConfig | null;
@@ -114,13 +115,9 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
       setIsSaving(true);
       setError(null);
       
-      const response = await fetch('/api/connections/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(lastTestedConfig)
+      const result = await apiCall<{success: boolean; error?: string}>('/api/connections/save', lastTestedConfig, {
+        method: 'POST'
       });
-      
-      const result = await response.json();
       
       if (result.success) {
         setShowSaveOption(false);

@@ -54,7 +54,7 @@ export const ServersList: React.FC<ServersListProps> = ({
         connections?: ConnectionSummary[];
         error?: string;
       }
-      const result = await apiCall<ApiResponse>('/api/connections/list', {}, { maxRetries: 3 });
+      const result = await apiCall<ApiResponse>('/api/connections/list', undefined, { retryOptions: { maxRetries: 3 } });
       
       if (result.success) {
         setServers(result.connections || []);
@@ -80,8 +80,7 @@ export const ServersList: React.FC<ServersListProps> = ({
       setError(null);
       
       // Get connection with credentials
-      const response = await fetch(`/api/connections/${server.id}`);
-      const result = await response.json();
+      const result = await apiCall<{success: boolean; connection?: ConnectionConfig; error?: string}>(`/api/connections/${server.id}`);
       
       if (result.success && result.connection) {
         await onConnect?.(result.connection);
@@ -117,8 +116,7 @@ export const ServersList: React.FC<ServersListProps> = ({
       case 'connect':
         try {
           setError(null);
-          const response = await fetch(`/api/connections/${server.id}`);
-          const result = await response.json();
+          const result = await apiCall<{success: boolean; connection?: ConnectionConfig; error?: string}>(`/api/connections/${server.id}`);
           
           if (result.success && result.connection) {
             await onConnect?.(result.connection);
@@ -137,8 +135,7 @@ export const ServersList: React.FC<ServersListProps> = ({
       case 'edit':
         try {
           setError(null);
-          const response = await fetch(`/api/connections/${server.id}`);
-          const result = await response.json();
+          const result = await apiCall<{success: boolean; connection?: ConnectionConfig; error?: string}>(`/api/connections/${server.id}`);
           
           if (result.success && result.connection) {
             setEditingServer(result.connection);

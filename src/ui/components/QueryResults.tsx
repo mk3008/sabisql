@@ -31,6 +31,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   
+  
   const pageSize = 50;
 
   // Sort and paginate data
@@ -76,7 +77,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   const handleExportCSV = () => {
     if (!results?.rows || results.rows.length === 0) return;
 
-    const columns = results.columns?.map(col => col.name) || Object.keys(results.rows[0]);
+    const columns = results.columns?.length ? results.columns.map(col => col.name) : Object.keys(results.rows[0]);
     const csvContent = [
       columns.join(','),
       ...results.rows.map(row =>
@@ -275,7 +276,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
               <table style={resultsStyles.table}>
                 <thead>
                   <tr>
-                    {(results.columns || Object.keys(results.rows[0])).map((column) => {
+                    {(results.columns?.length ? results.columns : Object.keys(results.rows[0])).map((column) => {
                       const columnName = typeof column === 'string' ? column : column.name;
                       return (
                         <th
@@ -293,7 +294,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                 <tbody>
                   {processedData.data.map((row, index) => (
                     <tr key={index}>
-                      {(results.columns || Object.keys(results.rows[0])).map((column) => {
+                      {(results.columns?.length ? results.columns : Object.keys(results.rows[0])).map((column) => {
                         const columnName = typeof column === 'string' ? column : column.name;
                         const value = row[columnName];
                         return (

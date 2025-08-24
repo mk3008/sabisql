@@ -3,7 +3,7 @@
  * Robust API calling with retry logic and error handling
  */
 
-import { getApiBaseUrl } from '../../core/platform/index';
+import { getApiBaseUrl, discoverApiBaseUrl } from '../../core/platform/index';
 
 export interface ApiError extends Error {
   status?: number;
@@ -24,11 +24,22 @@ export async function fetchWithRetry(
   options: RequestInit = {}, 
   retryOptions: RetryOptions = {}
 ): Promise<Response> {
-  // Add platform-aware base URL if needed
-  const baseUrl = getApiBaseUrl();
-  const fullUrl = url.startsWith('http') ? url : `${baseUrl}${url}`;
+  // Always try to discover actual API server URL
+  let baseUrl: string;
+  try {
+    baseUrl = await discoverApiBaseUrl();
+    console.log(`🔍 Discovered API base URL: ${baseUrl}`);
+  } catch (error) {
+    console.warn('Failed to discover API server, using platform fallback:', error);
+    baseUrl = getApiBaseUrl();
+    console.log(`📋 Platform fallback URL: ${baseUrl}`);
+    if (!baseUrl.includes('http')) {
+      throw new Error('Unable to determine API server URL');
+    }
+  }
   
-  console.log(`API call: ${fullUrl}`);
+  const fullUrl = url.startsWith('http') ? url : `${baseUrl}${url}`;
+  console.log(`🌐 Final API call URL: ${fullUrl}`);
   const { 
     maxRetries = 3, 
     baseDelay = 1000, 
@@ -103,10 +114,27 @@ export async function safeJsonParse(response: Response): Promise<unknown> {
  */
 export async function apiCall<T = unknown>(
   url: string, 
-  options: RequestInit = {}, 
-  retryOptions?: RetryOptions
+  data?: unknown,
+  options: RequestInit & { retryOptions?: RetryOptions } = {}
 ): Promise<T> {
-  const response = await fetchWithRetry(url, options, retryOptions);
+  const { retryOptions, ...requestInit } = options;
+  
+  // Build request options
+  const requestOptions: RequestInit = {
+    headers: {
+      'Content-Type': 'application/json',
+      ...requestInit.headers
+    },
+    ...requestInit,
+    method: requestInit.method || 'GET'
+  };
+  
+  // Add body for non-GET requests
+  if (data && requestOptions.method !== 'GET') {
+    requestOptions.body = JSON.stringify(data);
+  }
+  
+  const response = await fetchWithRetry(url, requestOptions, retryOptions);
   const result = await safeJsonParse(response);
   
   // Handle application-level errors

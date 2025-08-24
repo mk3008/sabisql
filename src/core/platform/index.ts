@@ -69,48 +69,65 @@ export const isWeb = (): boolean => getPlatform() === 'web';
  */
 export const isNode = (): boolean => getPlatform() === 'node';
 
+// Cache for discovered API base URL
+let discoveredApiBaseUrl: string | null = null;
+
 /**
- * Get platform-specific API base URL
+ * Discover the actual API server port by trying common ports
  */
-export const getApiBaseUrl = (): string => {
-  if (isElectron()) {
-    // In Electron, use the embedded server
-    const windowObj = getWindowObject();
-    const electronAPI = windowObj?.electronAPI;
-    const port = electronAPI?.serverPort || 3013;
-    return `http://localhost:${port}`;
+export const discoverApiBaseUrl = async (): Promise<string> => {
+  if (discoveredApiBaseUrl) {
+    return discoveredApiBaseUrl;
+  }
+
+  // Common ports to try (optimized order: current frontend port first, then alternatives)
+  const currentPort = window.location.port ? parseInt(window.location.port, 10) : 3014;
+  const candidatePorts = [
+    currentPort, // Try current frontend port first (likely to be API server)
+    3013, 3014, 3015, 3016, 3017, 3018
+  ].filter((port, index, arr) => arr.indexOf(port) === index); // Remove duplicates
+  
+  for (const port of candidatePorts) {
+    try {
+      const testUrl = `http://localhost:${port}`;
+      const response = await fetch(`${testUrl}/api/health`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(800), // Shorter timeout for faster discovery
+        mode: 'cors' // Explicit CORS mode
+      });
+      
+      if (response.ok) {
+        console.log(`✅ Discovered API server at: ${testUrl}`);
+        discoveredApiBaseUrl = testUrl;
+        return testUrl;
+      }
+    } catch (error) {
+      // Suppress all discovery errors to avoid log pollution
+      // These are expected during normal port scanning
+      if (port === candidatePorts[candidatePorts.length - 1]) {
+        // Only log on the last attempt for debugging
+        console.debug(`🔍 Port discovery completed, no server found on common ports`);
+      }
+    }
   }
   
-  // In web, use relative URLs (handled by Vite proxy in dev, same origin in prod)
-  return '';
+  throw new Error('API server not found on any common ports');
+}
+
+/**
+ * Get API base URL for web browser
+ */
+export const getApiBaseUrl = (): string => {
+  // Use cached discovered URL or empty (will trigger discovery)
+  return discoveredApiBaseUrl || '';
 };
 
 /**
- * Get platform-specific API base URL (async version for dynamic port)
+ * Get API base URL with dynamic discovery (async version)
  */
 export const getApiBaseUrlAsync = async (): Promise<string> => {
-  if (isElectron()) {
-    // In Electron, try to get the actual server port dynamically
-    const windowObj = getWindowObject();
-    const electronAPI = windowObj?.electronAPI;
-    
-    if (electronAPI?.getServerPort) {
-      try {
-        const port = await electronAPI.getServerPort();
-        return `http://localhost:${port}`;
-      } catch (error) {
-        console.warn('Failed to get dynamic server port, using default:', error);
-        const port = electronAPI?.serverPort || 3013;
-        return `http://localhost:${port}`;
-      }
-    }
-    
-    const port = electronAPI?.serverPort || 3013;
-    return `http://localhost:${port}`;
-  }
-  
-  // In web, use relative URLs (handled by Vite proxy in dev, same origin in prod)
-  return '';
+  // Use discovery for web browser
+  return await discoverApiBaseUrl();
 };
 
 /**
@@ -125,21 +142,17 @@ export interface PlatformConfig {
 }
 
 /**
- * Get platform-specific configuration
+ * Get web browser configuration
  */
 export const getPlatformConfig = (): PlatformConfig => {
   const platform = getPlatform();
-  const windowObj = getWindowObject();
-  const electronAPI = windowObj?.electronAPI;
   
   return {
     apiBaseUrl: getApiBaseUrl(),
     platform,
-    isDev: platform === 'electron' ? 
-           electronAPI?.isDev ?? false : 
-           (typeof process !== 'undefined' ? process.env.NODE_ENV === 'development' : false),
-    supportsFileSystem: platform === 'electron' || platform === 'node',
-    supportsMenus: platform === 'electron'
+    isDev: typeof process !== 'undefined' ? process.env.NODE_ENV === 'development' : false,
+    supportsFileSystem: platform === 'node',
+    supportsMenus: false
   };
 };
 
@@ -147,9 +160,9 @@ export const getPlatformConfig = (): PlatformConfig => {
  * Execute platform-specific code
  */
 export const runOnPlatform = <T>(handlers: {
-  electron?: () => T;
   web?: () => T;
   node?: () => T;
+  electron?: () => T;
   default?: () => T;
 }): T | undefined => {
   const platform = getPlatform();

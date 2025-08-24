@@ -17,6 +17,7 @@ import { HTTPException } from 'hono/http-exception';
 import { createPostgreSqlParserService } from '@core/services/sql-parser-service';
 import { createQueryExecutionService } from '@core/services/query-execution-service';
 import { ConnectionConfig } from '@core/entities/connection';
+import { configManager } from '@core/config/app-config';
 
 export interface HonoServerConfig {
   readonly port: number;
@@ -74,6 +75,18 @@ app.get('/api/health', (c) => {
     service: 'sabisql-api',
     uptime: process.uptime(),
     environment: process.env.NODE_ENV || 'development'
+  });
+});
+
+// Server configuration endpoint for frontend discovery
+app.get('/api/config/server-info', (c) => {
+  const serverConfig = configManager.getServerConfig();
+  
+  return c.json({
+    port: serverConfig.port,
+    host: serverConfig.host,
+    baseUrl: `http://${serverConfig.host}:${serverConfig.port}`,
+    timestamp: new Date().toISOString()
   });
 });
 
@@ -332,11 +345,16 @@ app.post('/api/query/execute',
     try {
       const { sql, connection } = c.req.valid('json');
       
+      console.log('Executing query:', sql);
+      console.log('Connection config:', { host: connection.host, database: connection.database, user: connection.user });
+      
       // Execute query with default options
       const result = await queryExecutionService.executeQuery(sql, connection, {
         maxRows: 1000,
         timeout: 30000
       });
+      
+      console.log('Query execution result:', result);
       
       return c.json(result);
       
@@ -883,12 +901,22 @@ export const startHonoServer = async (config: HonoServerConfig): Promise<{ port:
     // Continue with configured port as fallback
   }
   
-  // Configure CORS origins based on config
-  const allowedOrigins = [
-    `http://${config.host}:${config.frontendPort || 3003}`,
-    `http://127.0.0.1:${config.frontendPort || 3003}`,
-    `http://localhost:${config.frontendPort || 3003}`
-  ];
+  // Configure CORS origins - generate dynamically for port range
+  const allowedOrigins = [];
+  
+  // Add configured frontend ports
+  const frontendPort = config.frontendPort || 3012;
+  allowedOrigins.push(
+    `http://${config.host}:${frontendPort}`,
+    `http://127.0.0.1:${frontendPort}`,
+    `http://localhost:${frontendPort}`
+  );
+  
+  // Add dynamic port range for development scenarios
+  const basePort = Math.min(config.port, frontendPort);
+  for (let port = basePort; port < basePort + 10; port++) {
+    allowedOrigins.push(`http://localhost:${port}`);
+  }
   
   if (config.corsOrigin) {
     allowedOrigins.push(config.corsOrigin);

@@ -14,6 +14,7 @@ import { PanelManager } from './PanelManager';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConnectionConfig } from '@core/entities/connection';
+import { apiCall } from '../utils/api';
 
 type QueryResult = NonNullable<TabControlPanelProps['queryResults']>;
 
@@ -59,13 +60,9 @@ const AppContent: React.FC = () => {
       setAppState(prev => ({ ...prev, error: null }));
       
       // Test connection
-      const response = await fetch('/api/query/test-connection', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config)
+      const result = await apiCall<{success: boolean; error?: string}>('/api/query/test-connection', config, {
+        method: 'POST'
       });
-      
-      const result = await response.json();
       
       if (result.success) {
         setAppState(prev => ({
@@ -99,7 +96,10 @@ const AppContent: React.FC = () => {
 
   // Handle query execution
   const handleExecuteQuery = useCallback(async (sql: string) => {
+    console.log('Execute query called:', { sql, isConnected: appState.isConnected, connectionConfig: appState.connectionConfig });
+    
     if (!appState.connectionConfig || !appState.isConnected) {
+      console.log('No connection - setting error state');
       setAppState(prev => ({
         ...prev,
         error: 'Please connect to a database first'
@@ -116,37 +116,35 @@ const AppContent: React.FC = () => {
         error: null
       }));
 
-      const response = await fetch('/api/query/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sql,
-          connection: appState.connectionConfig
-        })
+      const result = await apiCall<QueryResult & {success: boolean; error?: string}>('/api/query/execute', {
+        sql,
+        connection: appState.connectionConfig
+      }, {
+        method: 'POST'
       });
-
-      const result = await response.json();
+      console.log('Raw response from server:', result);
       const duration = Date.now() - startTime;
 
       if (result.success) {
+        console.log('Query executed successfully:', result);
         const historyItem: QueryHistoryItem = {
-          id: `query_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          id: `query_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
           sql,
           executedAt: new Date(),
           duration,
-          rowCount: result.result?.rowCount,
+          rowCount: result.rowCount,
           success: true
         };
 
         setAppState(prev => ({
           ...prev,
-          queryResults: result.result,
+          queryResults: result,
           isExecuting: false,
           queryHistory: [historyItem, ...prev.queryHistory].slice(0, 50) // Keep last 50 queries
         }));
       } else {
         const historyItem: QueryHistoryItem = {
-          id: `query_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          id: `query_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
           sql,
           executedAt: new Date(),
           duration,
@@ -163,6 +161,8 @@ const AppContent: React.FC = () => {
       }
 
     } catch (error) {
+      console.error('Query execution failed:', error);
+      console.error('Error details:', (error as Error).message);
       setAppState(prev => ({
         ...prev,
         error: (error as Error).message,
@@ -174,13 +174,9 @@ const AppContent: React.FC = () => {
   // Handle query formatting
   const handleFormatQuery = useCallback(async (sql: string): Promise<string> => {
     try {
-      const response = await fetch('/api/sql-parser/format', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sql })
+      const result = await apiCall<{success: boolean; result: {success: boolean; formattedSql: string; errors?: string[]}}>('/api/sql-parser/format', { sql }, {
+        method: 'POST'
       });
-
-      const result = await response.json();
       
       if (result.success && result.result.success) {
         return result.result.formattedSql;
@@ -239,8 +235,7 @@ const AppContent: React.FC = () => {
   const handleFileContentLoad = useCallback(async (filePath: string): Promise<string> => {
     try {
       const fileName = filePath.split('/').pop() || '';
-      const response = await fetch(`/api/sql-files/${encodeURIComponent(fileName)}`);
-      const result = await response.json();
+      const result = await apiCall<{success: boolean; content?: string; error?: string}>(`/api/sql-files/${encodeURIComponent(fileName)}`);
       
       if (result.success) {
         return result.content || '';
@@ -257,17 +252,11 @@ const AppContent: React.FC = () => {
   const handleFileSave = useCallback(async (filePath: string, content: string) => {
     try {
       const fileName = filePath.split('/').pop() || '';
-      const response = await fetch(`/api/sql-files/${encodeURIComponent(fileName)}/content`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          content
-        })
+      const result = await apiCall<{success: boolean; error?: string}>(`/api/sql-files/${encodeURIComponent(fileName)}/content`, {
+        content
+      }, {
+        method: 'PUT'
       });
-      
-      const result = await response.json();
       
       if (!result.success) {
         throw new Error(result.error || 'Failed to save file');
