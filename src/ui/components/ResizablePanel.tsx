@@ -15,6 +15,7 @@ export interface ResizablePanelProps {
   readonly onWidthChange?: (width: number) => void;
   readonly position: 'left' | 'right';
   readonly className?: string;
+  readonly disabled?: boolean; // Add disabled prop for modal scenarios
 }
 
 export const ResizablePanel: React.FC<ResizablePanelProps> = ({
@@ -25,7 +26,8 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
   isCollapsed = false,
   onWidthChange,
   position,
-  className = ''
+  className = '',
+  disabled = false
 }) => {
   const { theme } = useTheme();
   const [width, setWidth] = useState(defaultWidth);
@@ -35,11 +37,12 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
   const startWidthRef = useRef(0);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (disabled) return; // Don't start resizing when disabled
     e.preventDefault();
     setIsResizing(true);
     startXRef.current = e.clientX;
     startWidthRef.current = width;
-  }, [width, position]);
+  }, [width, position, disabled]);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (!isResizing) return;
@@ -100,14 +103,15 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
     resizer: {
       width: '8px', // 大きくして確実にクリックできるように
       height: '100%',
-      backgroundColor: theme.colors.border, // Normal border color
-      cursor: 'col-resize',
+      backgroundColor: disabled ? 'transparent' : theme.colors.border, // Transparent when disabled
+      cursor: disabled ? 'default' : 'col-resize',
       position: 'relative' as const,
-      zIndex: 1000, // 高いz-indexで確実に上に表示
+      zIndex: disabled ? 1 : 10, // Lower z-index when disabled to go behind modals
       transition: 'background-color 0.2s ease',
-      pointerEvents: 'all' as const, // Ensure events are captured
+      pointerEvents: (disabled ? 'none' : 'all') as 'none' | 'all', // Disable events when disabled
       userSelect: 'none' as const, // Prevent text selection during drag
-      flexShrink: 0 // Prevent resizer from shrinking
+      flexShrink: 0, // Prevent resizer from shrinking
+      opacity: disabled ? 0.3 : 1 // Visual feedback when disabled
     },
     resizerHover: {
       backgroundColor: theme.colors.primary + '40'
@@ -135,17 +139,17 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
       <div
         style={{
           ...panelStyles.resizer,
-          ...(isResizing ? panelStyles.resizerActive : {})
+          ...(isResizing && !disabled ? panelStyles.resizerActive : {})
         }}
-        onMouseDown={handleMouseDown}
-        onMouseEnter={(e) => {
+        onMouseDown={disabled ? undefined : handleMouseDown}
+        onMouseEnter={disabled ? undefined : (e) => {
           if (!isResizing) {
             Object.assign(e.currentTarget.style, panelStyles.resizerHover);
           }
         }}
-        onMouseLeave={(e) => {
+        onMouseLeave={disabled ? undefined : (e) => {
           if (!isResizing) {
-            e.currentTarget.style.backgroundColor = 'transparent';
+            e.currentTarget.style.backgroundColor = theme.colors.border;
           }
         }}
       />

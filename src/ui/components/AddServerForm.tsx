@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon } from './icons/VscIcon';
 import './icons/VscIcon.css';
@@ -79,6 +80,20 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
     }
     setError(null);
   }, [editingServer]);
+
+  // Handle ESC key to close modal
+  useEffect(() => {
+    if (!isVisible) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleCancel();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isVisible]);
 
   const handleInputChange = useCallback((field: keyof ConnectionFormData, value: string | boolean) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -176,7 +191,7 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
     } finally {
       setIsSaving(false);
     }
-  }, [formData, isTestPassed, onServerAdded, onClose]);
+  }, [formData, isTestPassed, onServerAdded, onClose, isEditMode, editingServer]);
 
   const handleCancel = useCallback(() => {
     // Reset form state
@@ -205,11 +220,13 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      backgroundColor: 'rgba(0, 0, 0, 0.6)', // Darker backdrop for better visibility
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      zIndex: 1000
+      zIndex: 10001, // High enough for portal rendering
+      backdropFilter: 'blur(2px)', // Stronger blur effect
+      WebkitBackdropFilter: 'blur(2px)' // Safari support
     },
     modal: {
       backgroundColor: theme.colors.surface,
@@ -220,7 +237,9 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
       maxHeight: '90vh',
       overflow: 'auto',
       border: `1px solid ${theme.colors.border}`,
-      boxShadow: theme.shadows.lg
+      boxShadow: theme.shadows.lg,
+      position: 'relative' as const,
+      zIndex: 10002 // Above overlay
     },
     header: {
       display: 'flex',
@@ -332,9 +351,15 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
     }
   };
 
-  return (
-    <div style={modalStyles.overlay}>
-      <div style={modalStyles.modal}>
+  const modalContent = (
+    <div 
+      style={modalStyles.overlay}
+      onClick={handleCancel}
+    >
+      <div 
+        style={modalStyles.modal}
+        onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside modal
+      >
         {/* Header */}
         <div style={modalStyles.header}>
           <h2 style={modalStyles.title}>            
@@ -496,4 +521,7 @@ export const AddServerForm: React.FC<AddServerFormProps> = ({
       </div>
     </div>
   );
+
+  // Render modal as a portal to avoid z-index stacking context issues
+  return createPortal(modalContent, document.body);
 };

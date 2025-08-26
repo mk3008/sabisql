@@ -9,13 +9,13 @@ import { VscIcon } from './icons/VscIcon';
 import { SqlEditor, SqlEditorRef } from './SqlEditor';
 import { QueryResults } from './QueryResults';
 import { VerticalResizablePanel } from './VerticalResizablePanel';
-
 interface TabData {
   readonly id: string;
   readonly fileName: string;
   readonly filePath: string;
   readonly content: string;
   readonly modified: boolean;
+  readonly queryResult?: QueryResult | null;
 }
 
 interface QueryResult {
@@ -30,10 +30,9 @@ interface QueryResult {
 }
 
 export interface TabControlPanelProps {
-  readonly onExecuteQuery?: (sql: string) => Promise<void>;
+  readonly onExecuteQuery?: (sql: string) => Promise<QueryResult | null>;
   readonly onFormatQuery?: (sql: string) => Promise<string>;
   readonly onSaveFile?: (filePath: string, content: string) => Promise<void>;
-  readonly queryResults?: QueryResult | null;
   readonly isExecuting?: boolean;
   readonly readOnly?: boolean;
   readonly selectedFile?: string | null;
@@ -46,7 +45,6 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
   onExecuteQuery,
   onFormatQuery,
   onSaveFile,
-  queryResults,
   isExecuting = false,
   selectedFile,
   onFileContentLoad,
@@ -134,6 +132,7 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
     }
   }, [selectedFile, onFileContentLoad]); // Remove activeTabId from dependencies to prevent loops
 
+
   // Get active tab
   const activeTab = tabs.find(tab => tab.id === activeTabId);
 
@@ -200,7 +199,7 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
     if (activeTab && content !== activeTab.content) {
       setTabs(prev => prev.map(tab => 
         tab.id === activeTabId 
-          ? { ...tab, modified: true }
+          ? { ...tab, content, modified: true }
           : tab
       ));
     }
@@ -241,13 +240,21 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
     }
   }, [activeTab, activeTabId, editorContent, onSaveFile]);
 
-  // Handle execute query
-  const handleExecuteQuery = useCallback(async () => {
-    if (onExecuteQuery) {
-      await onExecuteQuery(editorContent);
+  // Handle execute query with optional SQL parameter
+  const handleExecuteQuery = useCallback(async (sql?: string) => {
+    if (onExecuteQuery && activeTabId) {
+      // Use provided SQL or fall back to current editor content
+      const sqlToExecute = sql || editorContent;
+      const result = await onExecuteQuery(sqlToExecute);
+      
+      // Store result in the active tab
+      setTabs(prev => prev.map(tab => 
+        tab.id === activeTabId 
+          ? { ...tab, queryResult: result }
+          : tab
+      ));
     }
-  }, [onExecuteQuery, editorContent]);
-
+  }, [onExecuteQuery, editorContent, activeTabId]);
 
 
   const styles = {
@@ -255,7 +262,8 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
       display: 'flex',
       flexDirection: 'column' as const,
       height: '100%',
-      backgroundColor: theme.colors.background
+      backgroundColor: theme.colors.background,
+      zIndex: 1 // Explicitly set lower z-index to prevent modal conflicts
     },
     tabBar: {
       display: 'flex',
@@ -382,7 +390,6 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
 
       {/* Content */}
       <div style={styles.content}>
-        {/* Debug log to see which path is taken */}
         {tabs.length === 0 ? (
           <div style={styles.emptyState}>
             <VscIcon name="file" size={48} style={{ marginBottom: '16px', opacity: 0.5 }} />
@@ -392,20 +399,21 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
             </div>
           </div>
         ) : (
+          // Render SQL file tab
           <VerticalResizablePanel
-              defaultTopHeight={editorHeight}
-              minTopHeight={20}
-              maxTopHeight={80}
-              onHeightChange={handleEditorHeightChange}
-              onResizeEnd={handleResizeEnd}
-              className="debug-vertical-resizable-panel"
+            defaultTopHeight={editorHeight}
+            minTopHeight={20}
+            maxTopHeight={80}
+            onHeightChange={handleEditorHeightChange}
+            onResizeEnd={handleResizeEnd}
+            className="debug-vertical-resizable-panel"
             topPanel={
               <SqlEditor
                 ref={sqlEditorRef}
                 initialValue={editorContent}
                 value={editorContent}
                 onChange={handleEditorChange}
-                {...(isConnected && { onExecuteQuery: () => handleExecuteQuery() })}
+                {...(isConnected && { onExecuteQuery: (sql: string) => handleExecuteQuery(sql) })}
                 {...(onFormatQuery ? { onFormatQuery } : {})}
                 onSaveFile={handleSave}
                 isExecuting={isExecuting}
@@ -415,7 +423,7 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
             }
             bottomPanel={
               <QueryResults
-                results={queryResults ?? null}
+                results={activeTab?.queryResult ?? null}
                 isLoading={isExecuting}
               />
             }

@@ -16,6 +16,7 @@ export interface ThemeColors {
   readonly textSecondary: string;
   readonly border: string;
   readonly accent: string;
+  readonly accentBackground: string;
   readonly error: string;
   readonly warning: string;
   readonly success: string;
@@ -72,6 +73,7 @@ const lightTheme: Theme = {
     textSecondary: '#64748b',
     border: '#e2e8f0',
     accent: '#3b82f6',
+    accentBackground: 'rgba(59, 130, 246, 0.1)',
     error: '#dc2626',
     warning: '#d97706',
     success: '#16a34a',
@@ -125,6 +127,7 @@ const darkTheme: Theme = {
     textSecondary: '#9d9d9d',
     border: '#2b2b2b',
     accent: '#4daafc',
+    accentBackground: 'rgba(77, 170, 252, 0.15)',
     error: '#f85149',
     warning: '#d7ba7d',
     success: '#2ea043',

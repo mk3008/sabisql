@@ -3,6 +3,8 @@
  * Immutable data structure following functional programming principles
  */
 
+import { SqlFormatterOptions } from 'rawsql-ts';
+
 export interface ConnectionConfig {
   readonly id: string;
   readonly name: string;
@@ -14,6 +16,7 @@ export interface ConnectionConfig {
   readonly ssl: boolean;
   readonly createdAt: Date;
   readonly lastUsed: Date;
+  readonly formattingPreferences?: Partial<SqlFormatterOptions>;
 }
 
 export interface ConnectionSummary {
@@ -66,4 +69,17 @@ export const validateConnectionConfig = (config: Partial<ConnectionConfig>): str
   if (!config.password) errors.push('Password is required');
   
   return errors;
+};
+
+// Utility function to detect database type from connection configuration
+export const detectDatabaseType = (config: ConnectionConfig): 'postgres' | 'mysql' | 'sqlserver' | 'sqlite' => {
+  const port = config.port;
+  
+  // Detect based on standard database ports
+  if (port === 5432) return 'postgres';
+  if (port === 3306) return 'mysql';
+  if (port === 1433) return 'sqlserver';
+  
+  // Default to postgres for unknown ports
+  return 'postgres';
 };

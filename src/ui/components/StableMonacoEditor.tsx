@@ -6,10 +6,26 @@
 import { useRef, useEffect, useState, useCallback, forwardRef, useImperativeHandle } from 'react';
 import * as monaco from 'monaco-editor';
 
+// Configure Monaco Editor environment to suppress web worker warnings
+if (typeof window !== 'undefined' && !window.MonacoEnvironment) {
+  window.MonacoEnvironment = {
+    getWorkerUrl: function (_moduleId: string, _label: string) {
+      // Return empty worker URL to disable workers entirely
+      return 'data:text/javascript,';
+    },
+    getWorker: function (_moduleId: string, _label: string) {
+      // Return minimal no-op worker
+      return new Worker('data:text/javascript,self.postMessage({});');
+    }
+  };
+}
+
 export interface StableMonacoEditorProps {
   value: string;
   onChange: (value: string) => void;
   onExecute?: (sql: string) => void;
+  onSave?: () => void;
+  onFormat?: (sql: string) => Promise<string>;
   theme?: 'light' | 'dark';
   height?: string | number;
 }
@@ -22,6 +38,8 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
   value,
   onChange,
   onExecute,
+  onSave,
+  onFormat,
   theme = 'light'
 }, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -53,6 +71,33 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
   // Initialize once only
   useEffect(() => {
     if (!containerRef.current || isInitialized) return;
+
+    // Add global error handler for Monaco Editor
+    const originalConsoleError = console.error;
+    const handleMonacoError = (...args: any[]) => {
+      const message = args[0]?.toString() || '';
+      if (message.includes('Canceled') || 
+          message.includes('monaco-editor') ||
+          message.includes('worker') ||
+          message.includes('borderBottom') ||
+          message.includes('borderRight') ||
+          message.includes('style property during rerender')) {
+        // Suppress Monaco Editor and React DOM styling warnings
+        return;
+      }
+      originalConsoleError.apply(console, args);
+    };
+    console.error = handleMonacoError;
+
+    // Handle unhandled promise rejections for Monaco Editor
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason?.toString() || '';
+      if (reason.includes('Canceled') || reason.includes('monaco') || reason.includes('worker')) {
+        event.preventDefault();
+        return;
+      }
+    };
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
 
     const initEditor = () => {
       // Monaco configuration following rules/monaco-editor-layout-sizing.md
@@ -105,6 +150,60 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
         });
       }
 
+      if (onSave) {
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+          onSave();
+        });
+      }
+
+      // CTRL+Shift+F for formatting
+      if (onFormat) {
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, async () => {
+          try {
+            const currentValue = editor.getValue();
+            const formattedSql = await onFormat(currentValue);
+            
+            // Store cursor position
+            const position = editor.getPosition();
+            
+            // Update editor content using proper method that triggers change events
+            const model = editor.getModel();
+            if (model && formattedSql !== currentValue) {
+              const range = model.getFullModelRange();
+              
+              // Create a proper undo stop before formatting
+              editor.pushUndoStop();
+              
+              // Apply the formatting edit
+              const editOperation = {
+                range: range,
+                text: formattedSql,
+                forceMoveMarkers: true
+              };
+              
+              editor.executeEdits('sql-format', [editOperation]);
+              
+              // Create another undo stop after formatting to group the operation
+              editor.pushUndoStop();
+              
+              // Restore cursor position if possible
+              if (position) {
+                try {
+                  editor.setPosition(position);
+                } catch {
+                  // If position is invalid, place cursor at end
+                  const lineCount = model.getLineCount();
+                  const lastLineLength = model.getLineLength(lineCount);
+                  editor.setPosition({ lineNumber: lineCount, column: lastLineLength + 1 });
+                }
+              }
+            }
+          } catch (error) {
+            console.error('Format shortcut error:', error);
+          }
+        });
+      }
+
       // Initial layout
       layoutEditor();
       editor.focus();
@@ -112,8 +211,19 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
 
       // Cleanup
       return () => {
-        disposable.dispose();
-        editor.dispose();
+        try {
+          disposable.dispose();
+          editor.dispose();
+          // Restore original console.error
+          console.error = originalConsoleError;
+          // Remove unhandledrejection handler
+          window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+        } catch (error) {
+          // Suppress "Canceled" errors during React Strict Mode double execution
+          if (error instanceof Error && !error.message.includes('Canceled')) {
+            console.warn('Editor disposal warning:', error);
+          }
+        }
       };
     };
 

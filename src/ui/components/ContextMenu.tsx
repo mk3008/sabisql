@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon, IconName } from './icons/VscIcon';
 import './icons/VscIcon.css';
@@ -69,7 +70,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       border: `1px solid ${theme.colors.border}`,
       borderRadius: theme.borderRadius.md,
       boxShadow: theme.shadows.lg,
-      zIndex: 1000,
+      zIndex: 10000,
       minWidth: '120px',
       padding: '4px 0'
     },
@@ -107,7 +108,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     }
   };
 
-  return (
+  const menuContent = (
     <div ref={menuRef} style={menuStyles.container}>
       {items.map(item => (
         <button
@@ -140,4 +141,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       ))}
     </div>
   );
+
+  // Render context menu as a portal to avoid z-index stacking context issues
+  return createPortal(menuContent, document.body);
 };

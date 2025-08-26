@@ -79,7 +79,7 @@ export default defineConfig(({ mode }) => {
         ? Number(process.env.SABISQL_FRONTEND_PORT) 
         : devConfig.frontend?.port || 3001,
       host: true,
-      open: true,
+      open: false, // Disable automatic browser opening to avoid VSCode confusion
       cors: true,
       // Proxy API requests to backend during development
       proxy: {
@@ -90,10 +90,13 @@ export default defineConfig(({ mode }) => {
           secure: false,
           configure: (proxy, _options) => {
             proxy.on('error', (err, _req, _res) => {
-              console.log('API Proxy error:', err);
+              console.log('🚨 API Proxy error:', err);
             });
             proxy.on('proxyReq', (_proxyReq, req, _res) => {
-              console.log(`🔄 Proxying ${req.method} ${req.url} to backend`);
+              // Only log non-health check requests to reduce noise
+              if (!req.url?.includes('/api/health')) {
+                console.log(`🔄 Proxying ${req.method} ${req.url} to backend`);
+              }
             });
           },
         },

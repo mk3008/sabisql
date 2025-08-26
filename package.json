@@ -8,10 +8,10 @@
     "sabisql": "dist/cli/index.js"
   },
   "scripts": {
-    "dev": "SKIP_KEYTAR=true ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts server --open-browser",
+    "dev": "concurrently --kill-others --success first \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "SKIP_KEYTAR=true ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts server",
     "dev:frontend": "wait-on http://localhost:3013/api/connections/list && vite",
-    "dev:separate": "concurrently --kill-others --success first \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend-only": "SKIP_KEYTAR=true ts-node --project tsconfig.dev.json -r tsconfig-paths/register src/cli/index.ts server --open-browser && echo '\\n🎯 Main UI: http://localhost:3012/ (Frontend Dev Server)' && echo '⚡ API: http://localhost:3013/ (Backend Server)'",
     "build": "npm run build:frontend && npm run build:backend",
     "build:frontend": "tsc --noEmit && vite build",
     "build:backend": "tsc --project tsconfig.backend.json && tsc-alias -p tsconfig.backend.json",

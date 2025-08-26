@@ -103,11 +103,11 @@ export const SqlEditor = forwardRef<SqlEditorRef, SqlEditorProps>(({
   }, [onFormatQuery, sqlContent, initialValue, value, onChange, isFormatting]);
 
   const handleSave = useCallback(() => {
-    if (onSaveFile && hasUnsavedChanges) {
+    if (onSaveFile) {
       onSaveFile();
       setHasUnsavedChanges(false);
     }
-  }, [onSaveFile, hasUnsavedChanges]);
+  }, [onSaveFile]);
 
   const handleFocus = useCallback(() => {
     // フォーカスはStableMonacoEditorが内部で管理
@@ -235,6 +235,8 @@ export const SqlEditor = forwardRef<SqlEditorRef, SqlEditorProps>(({
           value={sqlContent}
           onChange={handleContentChange}
           onExecute={handleExecute}
+          onSave={handleSave}
+          {...(onFormatQuery && { onFormat: onFormatQuery })}
           theme={theme.mode === 'dark' ? 'dark' : 'light'}
           height={
             typeof height === 'string' 

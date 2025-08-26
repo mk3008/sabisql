@@ -205,6 +205,56 @@ export const listConnections = async (): Promise<readonly ConnectionSummary[]> =
   }
 };
 
+// Delete connection and its credentials
+export const deleteConnection = async (connectionId: string): Promise<boolean> => {
+  try {
+    await ensureKeyringCheck();
+    
+    // Get existing connections
+    const existingData = await getStoredConnectionsData();
+    const connectionExists = existingData.connections.some(conn => conn.id === connectionId);
+    
+    if (!connectionExists) {
+      return false; // Connection not found
+    }
+    
+    // Remove connection from list
+    const updatedConnections = existingData.connections.filter(conn => conn.id !== connectionId);
+    
+    if (useKeyring && keytar) {
+      // Delete password from OS keyring
+      const passwordKey = `${SERVICE_NAME}:${connectionId}:password`;
+      try {
+        await keytar.deletePassword(SERVICE_NAME, passwordKey);
+      } catch {
+        // Ignore errors deleting password (might not exist)
+      }
+      
+      // Update connection list without the deleted connection
+      const updatedData: StoredConnectionData = {
+        connections: updatedConnections
+      };
+      
+      await keytar.setPassword(
+        SERVICE_NAME,
+        CONNECTIONS_KEY,
+        JSON.stringify(updatedData)
+      );
+    } else {
+      // Fallback: update file without the deleted connection
+      const updatedData = {
+        connections: updatedConnections
+      };
+      await saveFallback(updatedData);
+    }
+    
+    return true;
+    
+  } catch (error) {
+    throw new Error(`Failed to delete connection: ${(error as Error).message}`);
+  }
+};
+
 // Helper function to get stored connections data
 const getStoredConnectionsData = async (): Promise<StoredConnectionData> => {
   try {

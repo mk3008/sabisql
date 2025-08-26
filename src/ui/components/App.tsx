@@ -7,16 +7,26 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { VscIcon } from './icons/VscIcon';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { TabControlPanel } from './TabControlPanel';
-import type { TabControlPanelProps } from './TabControlPanel';
 import { Sidebar } from './Sidebar';
 import { QueryHistoryPanel } from './QueryHistoryPanel';
 import { PanelManager } from './PanelManager';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorBoundary } from './ErrorBoundary';
+import { AddServerForm } from './AddServerForm';
 import { ConnectionConfig } from '@core/entities/connection';
 import { apiCall } from '../utils/api';
 
-type QueryResult = NonNullable<TabControlPanelProps['queryResults']>;
+// Define QueryResult type to match TabControlPanel's interface
+interface QueryResult {
+  readonly rows: readonly Record<string, unknown>[];
+  readonly rowCount: number;
+  readonly columns: readonly {
+    readonly name: string;
+    readonly dataType: string;
+  }[];
+  readonly executionTime: number;
+  readonly command?: string;
+}
 
 interface QueryHistoryItem {
   readonly id: string;
@@ -44,11 +54,18 @@ const AppContent: React.FC = () => {
   const [rightPanelVisible, setRightPanelVisible] = useState(false);
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   
+  // Modal state for AddServerForm
+  const [showAddServerForm, setShowAddServerForm] = useState(false);
+  const [editingServer, setEditingServer] = useState<ConnectionConfig | null>(null);
+  
+  // Server list refresh trigger
+  const [serverListRefreshKey, setServerListRefreshKey] = useState(0);
+  
   const [appState, setAppState] = useState<AppState>({
     connectionConfig: null,
     isConnected: false,
     currentSql: '-- Welcome to SabiSQL Editor\n-- Connect to PostgreSQL and start writing queries\n\nSELECT version();',
-    queryResults: null,
+    queryResults: null, // Keep for compatibility but no longer used
     isExecuting: false,
     error: null,
     queryHistory: []
@@ -94,8 +111,29 @@ const AppContent: React.FC = () => {
     }));
   }, []);
 
+  // Handle AddServerForm modal
+  const handleShowAddServerForm = useCallback(() => {
+    setEditingServer(null);
+    setShowAddServerForm(true);
+  }, []);
+
+  const handleEditServer = useCallback((server: ConnectionConfig) => {
+    setEditingServer(server);
+    setShowAddServerForm(true);
+  }, []);
+
+  const handleCloseAddServerForm = useCallback(() => {
+    setShowAddServerForm(false);
+    setEditingServer(null);
+  }, []);
+
+  const handleServerAdded = useCallback(() => {
+    // Trigger server list refresh by incrementing a refresh key
+    setServerListRefreshKey(prev => prev + 1);
+  }, []);;
+
   // Handle query execution
-  const handleExecuteQuery = useCallback(async (sql: string) => {
+  const handleExecuteQuery = useCallback(async (sql: string): Promise<QueryResult | null> => {
     console.log('Execute query called:', { sql, isConnected: appState.isConnected, connectionConfig: appState.connectionConfig });
     
     if (!appState.connectionConfig || !appState.isConnected) {
@@ -104,7 +142,7 @@ const AppContent: React.FC = () => {
         ...prev,
         error: 'Please connect to a database first'
       }));
-      return;
+      return null;
     }
 
     const startTime = Date.now();
@@ -138,10 +176,18 @@ const AppContent: React.FC = () => {
 
         setAppState(prev => ({
           ...prev,
-          queryResults: result,
           isExecuting: false,
           queryHistory: [historyItem, ...prev.queryHistory].slice(0, 50) // Keep last 50 queries
         }));
+
+        // Return the result for tab-specific storage
+        return {
+          rows: result.rows,
+          rowCount: result.rowCount,
+          columns: result.columns,
+          executionTime: duration,
+          ...(result.command && { command: result.command })
+        };
       } else {
         const historyItem: QueryHistoryItem = {
           id: `query_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
@@ -168,25 +214,39 @@ const AppContent: React.FC = () => {
         error: (error as Error).message,
         isExecuting: false
       }));
+      return null;
     }
   }, [appState.connectionConfig, appState.isConnected]);
 
-  // Handle query formatting
+  // Database-specific SQL formatting using rawsql-ts
   const handleFormatQuery = useCallback(async (sql: string): Promise<string> => {
     try {
-      const result = await apiCall<{success: boolean; result: {success: boolean; formattedSql: string; errors?: string[]}}>('/api/sql-parser/format', { sql }, {
-        method: 'POST'
-      });
+      // Use existing sql-formatting-service which implements proper rawsql-ts formatting
+      const { createSqlFormattingService } = await import('@core/services/sql-formatting-service');
       
-      if (result.success && result.result.success) {
-        return result.result.formattedSql;
-      } else {
-        throw new Error(result.result?.errors?.join(', ') || 'Formatting failed');
+      if (!sql || sql.trim().length === 0) {
+        return sql;
       }
-      
+
+      // Get database-specific formatting options
+      const preset = appState.connectionConfig?.host?.includes('postgres') || 
+                     appState.connectionConfig?.port === 5432 ? 'postgres' :
+                     appState.connectionConfig?.port === 3306 ? 'mysql' :
+                     appState.connectionConfig?.port === 1433 ? 'sqlserver' : 
+                     'postgres'; // Default to postgres
+
+      const formattingService = createSqlFormattingService();
+      const result = formattingService.formatSqlForDatabase(sql, preset);
+
+      if (result.success) {
+        return result.formattedSql;
+      } else {
+        console.warn('[SQL_FORMATTING] Formatting failed:', result.error);
+        return sql; // Fallback to original SQL
+      }
     } catch (error) {
-      console.error('SQL formatting failed:', error);
-      return sql; // Return original SQL if formatting fails
+      console.warn('[SQL_FORMATTING] Formatting failed, returning original SQL:', error);
+      return sql; // Graceful fallback to original SQL on any error
     }
   }, []);
 
@@ -482,6 +542,9 @@ const AppContent: React.FC = () => {
               currentConnection={appState.connectionConfig}
               isConnected={appState.isConnected}
               onFileSelect={handleFileSelect}
+              onShowAddServerForm={handleShowAddServerForm}
+              onEditServer={handleEditServer}
+              onServerAdded={handleServerAdded}
             />
           }
           centerPanel={
@@ -491,7 +554,6 @@ const AppContent: React.FC = () => {
                   onExecuteQuery={handleExecuteQuery}
                   onFormatQuery={handleFormatQuery}
                   onSaveFile={handleFileSave}
-                  queryResults={appState.queryResults as QueryResult | null}
                   isExecuting={appState.isExecuting}
                   readOnly={false}
                   selectedFile={selectedFile}
@@ -510,10 +572,7 @@ const AppContent: React.FC = () => {
                   }
                 </span>
                 <span>
-                  {(appState.queryResults as QueryResult | null)?.rowCount !== undefined 
-                    ? `${(appState.queryResults as QueryResult).rowCount} rows`
-                    : ''
-                  }
+                  {/* Row count will be shown per-tab now */}
                 </span>
               </div>
             </div>
@@ -529,12 +588,21 @@ const AppContent: React.FC = () => {
           rightPanelDefaultWidth={300}
           showLeftPanel={leftPanelVisible}
           showRightPanel={rightPanelVisible}
+          disablePanels={false} // No longer need to disable panels
           onPanelResize={() => {
             // Force re-layout of all Monaco editors via custom event
             window.dispatchEvent(new CustomEvent('monaco-force-layout'));
           }}
         />
       </div>
+
+      {/* AddServerForm Modal - Rendered as React Portal for z-index safety */}
+      <AddServerForm
+        isVisible={showAddServerForm}
+        onClose={handleCloseAddServerForm}
+        onServerAdded={handleServerAdded}
+        editingServer={editingServer}
+      />
     </div>
   );
 };

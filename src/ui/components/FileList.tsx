@@ -73,7 +73,7 @@ export const FileList: React.FC<FileListProps> = ({
 
   useEffect(() => {
     loadFiles();
-  }, [loadFiles]);
+  }, []); // Only load once on mount
 
   // Refresh when refreshTrigger changes
   useEffect(() => {

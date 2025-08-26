@@ -266,11 +266,46 @@ export const configureMonacoSqlLanguage = async (): Promise<void> => {
   // Register completion provider
   monaco.languages.registerCompletionItemProvider('sql', createSqlCompletionProvider());
 
-  // Register formatting provider (placeholder for future rawsql-ts integration)
+  // Register formatting provider integrated with rawsql-ts service
   monaco.languages.registerDocumentFormattingEditProvider('sql', {
-    provideDocumentFormattingEdits: () => {
-      // TODO: Integrate with rawsql-ts formatting service
-      return [];
+    provideDocumentFormattingEdits: async (model) => {
+      try {
+        // Import formatting services dynamically
+        const { 
+          createFormatSqlCommand 
+        } = await import('@core/commands/format-sql-command');
+        const { 
+          createSqlFormattingService
+        } = await import('@core/services/sql-formatting-service');
+        
+        const formattingService = createSqlFormattingService();
+        
+        const sql = model.getValue();
+        if (!sql || sql.trim().length === 0) {
+          return [];
+        }
+        
+        // Use generic formatting for Monaco Editor
+        const formatCommand = createFormatSqlCommand(formattingService);
+        const result = formatCommand.execute({
+          sql,
+          databaseType: 'postgres'
+        });
+        
+        if (result.success && result.formattedSql !== sql) {
+          // Return edit that replaces the entire document
+          const fullRange = model.getFullModelRange();
+          return [{
+            range: fullRange,
+            text: result.formattedSql
+          }];
+        }
+        
+        return [];
+      } catch (error) {
+        console.error('[MONACO_SQL_FORMATTING] Error formatting SQL:', error);
+        return [];
+      }
     }
   });
 };

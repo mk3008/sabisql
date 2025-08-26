@@ -31,13 +31,16 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
-  
+  const [selectedCellPosition, setSelectedCellPosition] = useState<{ row: number; column: string } | null>(null);
+  const [hoveredRowIndex, setHoveredRowIndex] = useState<number | null>(null);
   
   const pageSize = 50;
 
   // Reset selection when results change
   useEffect(() => {
     setSelectedRowIndex(null);
+    setSelectedCellPosition(null);
+    setHoveredRowIndex(null);
     setCurrentPage(0);
   }, [results]);
 
@@ -80,12 +83,33 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
     }
     setCurrentPage(0);
     setSelectedRowIndex(null); // ソート時に選択をクリア
+    setSelectedCellPosition(null); // ソート時にセル選択もクリア
   };
 
   const handleRowSelect = (globalRowIndex: number) => {
     setSelectedRowIndex(prevSelected => 
       prevSelected === globalRowIndex ? null : globalRowIndex
     );
+    setSelectedCellPosition(null); // 行選択時にセル選択をクリア
+  };
+
+  const handleCellSelect = (globalRowIndex: number, columnName: string) => {
+    console.log('Cell selected:', globalRowIndex, columnName);
+    setSelectedCellPosition(prevSelected => 
+      prevSelected?.row === globalRowIndex && prevSelected?.column === columnName 
+        ? null 
+        : { row: globalRowIndex, column: columnName }
+    );
+    setSelectedRowIndex(null); // セル選択時に行選択をクリア
+  };
+
+  // 選択されたセルが最初の列（データ列の最初）かどうかを判定
+  const isFirstColumn = () => {
+    if (!selectedCellPosition || !results?.rows?.length) return false;
+    const firstColumnName = results.columns?.length 
+      ? (typeof results.columns[0] === 'string' ? results.columns[0] : results.columns[0].name)
+      : Object.keys(results.rows[0])[0];
+    return selectedCellPosition.column === firstColumnName;
   };
 
   const handleExportCSV = () => {
@@ -178,35 +202,43 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       borderCollapse: 'collapse' as const,
       fontSize: theme.typography.fontSize.sm,
       fontFamily: theme.typography.fontFamily,
-      tableLayout: 'fixed' as const
+      tableLayout: 'auto' as const
     },
     headerCell: {
-      padding: theme.spacing.sm,
+      padding: `${theme.spacing.xs} ${theme.spacing.md}`,
       backgroundColor: theme.colors.surface,
       color: theme.colors.text,
       fontWeight: theme.typography.fontWeight.semibold,
-      border: `1px solid ${theme.colors.border}`,
+      borderTop: `1px solid ${theme.colors.border}`,
+      borderRight: `1px solid ${theme.colors.border}`,
+      borderBottom: `1px solid ${theme.colors.border}`,
+      borderLeft: `1px solid ${theme.colors.border}`,
       position: 'sticky' as const,
       top: 0,
       cursor: 'pointer',
       userSelect: 'none' as const,
-      whiteSpace: 'nowrap' as const
+      whiteSpace: 'nowrap' as const,
+      width: 'auto'
     },
     cell: {
-      padding: theme.spacing.sm,
+      padding: `${theme.spacing.xs} ${theme.spacing.md}`,
       border: `1px solid ${theme.colors.border}`,
       color: theme.colors.text,
-      maxWidth: '200px',
+      maxWidth: '300px',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap' as const
+      whiteSpace: 'nowrap' as const,
+      width: 'auto'
     },
     rowNumberHeaderCell: {
-      padding: theme.spacing.sm,
+      padding: `${theme.spacing.xs} ${theme.spacing.md}`,
       backgroundColor: theme.colors.surface,
       color: theme.colors.text,
       fontWeight: theme.typography.fontWeight.semibold,
-      border: `1px solid ${theme.colors.border}`,
+      borderTop: `1px solid ${theme.colors.border}`,
+      borderRight: `1px solid ${theme.colors.border}`,
+      borderBottom: `1px solid ${theme.colors.border}`,
+      borderLeft: `1px solid ${theme.colors.border}`,
       position: 'sticky' as const,
       top: 0,
       width: '60px',
@@ -215,7 +247,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       userSelect: 'none' as const
     },
     rowNumberCell: {
-      padding: theme.spacing.sm,
+      padding: `${theme.spacing.xs} ${theme.spacing.md}`,
       border: `1px solid ${theme.colors.border}`,
       backgroundColor: theme.colors.surface,
       color: theme.colors.textSecondary,
@@ -233,7 +265,8 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       fontWeight: theme.typography.fontWeight.semibold
     },
     selectedRow: {
-      backgroundColor: `${theme.colors.accent}20`
+      backgroundColor: theme.colors.accentBackground,
+      borderBottom: `1px solid ${theme.colors.accent}`
     },
     dummyHeaderCell: {
       padding: 0,
@@ -241,14 +274,31 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       border: `1px solid ${theme.colors.border}`,
       position: 'sticky' as const,
       top: 0,
-      width: 'auto',
+      width: '100%',
       minWidth: '50px'
     },
     dummyCell: {
       padding: 0,
       border: `1px solid ${theme.colors.border}`,
-      width: 'auto',
+      width: '100%',
       minWidth: '50px'
+    },
+    hoveredRow: {
+      backgroundColor: theme.colors.accentBackground
+    },
+    selectedCell: {
+      backgroundColor: theme.colors.accentBackground,
+      boxShadow: `inset 0 0 0 1px ${theme.colors.accent}`,
+      outline: 'none',
+      position: 'relative' as const
+    },
+    highlightedRowHeader: {
+      boxShadow: `inset -1px 0 0 ${theme.colors.accent}`,
+      fontWeight: theme.typography.fontWeight.semibold
+    },
+    highlightedColumnHeader: {
+      boxShadow: `inset 0 -1px 0 ${theme.colors.accent}`,
+      fontWeight: theme.typography.fontWeight.semibold
     },
     pagination: {
       display: 'flex',
@@ -347,10 +397,15 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                     {/* データ列ヘッダー */}
                     {(results.columns?.length ? results.columns : Object.keys(results.rows[0])).map((column) => {
                       const columnName = typeof column === 'string' ? column : column.name;
+                      const isHighlighted = selectedCellPosition?.column === columnName;
+                      const isFirstRow = selectedCellPosition?.row === 0;
                       return (
                         <th
                           key={columnName}
-                          style={resultsStyles.headerCell}
+                          style={{
+                            ...resultsStyles.headerCell,
+                            ...(isHighlighted && !isFirstRow && resultsStyles.highlightedColumnHeader)
+                          }}
                           onClick={() => handleSort(columnName)}
                           title={`Click to sort by ${columnName}`}
                         >
@@ -365,18 +420,25 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                 <tbody>
                   {processedData.data.map((row, index) => {
                     const globalRowIndex = currentPage * pageSize + index;
-                    const isSelected = selectedRowIndex === globalRowIndex;
+                    const isRowSelected = selectedRowIndex === globalRowIndex;
+                    const isHovered = hoveredRowIndex === globalRowIndex;
                     
                     return (
                       <tr 
                         key={index}
-                        style={isSelected ? { ...resultsStyles.selectedRow } : {}}
+                        style={{
+                          ...(isRowSelected ? resultsStyles.selectedRow : {}),
+                          ...(isHovered && !isRowSelected ? resultsStyles.hoveredRow : {})
+                        }}
+                        onMouseEnter={() => setHoveredRowIndex(globalRowIndex)}
+                        onMouseLeave={() => setHoveredRowIndex(null)}
                       >
                         {/* 行番号列 */}
                         <td
                           style={{
                             ...resultsStyles.rowNumberCell,
-                            ...(isSelected ? resultsStyles.rowNumberCellSelected : {})
+                            ...(isRowSelected ? resultsStyles.rowNumberCellSelected : {}),
+                            ...(selectedCellPosition?.row === globalRowIndex && !isFirstColumn() && resultsStyles.highlightedRowHeader)
                           }}
                           onClick={() => handleRowSelect(globalRowIndex)}
                           title={`Select row ${globalRowIndex + 1}`}
@@ -387,14 +449,24 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                         {(results.columns?.length ? results.columns : Object.keys(results.rows[0])).map((column) => {
                           const columnName = typeof column === 'string' ? column : column.name;
                           const value = row[columnName];
+                          const isCellSelected = selectedCellPosition?.row === globalRowIndex && selectedCellPosition?.column === columnName;
+                          
                           return (
                             <td
                               key={columnName}
                               style={{
                                 ...resultsStyles.cell,
-                                ...(isSelected ? resultsStyles.selectedRow : {})
+                                ...(isRowSelected ? resultsStyles.selectedRow : {}),
+                                ...(isCellSelected ? resultsStyles.selectedCell : {}),
+                                cursor: 'pointer',
+                                userSelect: 'none' as const
                               }}
                               title={formatCellValue(value)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleCellSelect(globalRowIndex, columnName);
+                              }}
                             >
                               {formatCellValue(value)}
                             </td>
@@ -404,7 +476,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                         <td 
                           style={{
                             ...resultsStyles.dummyCell,
-                            ...(isSelected ? resultsStyles.selectedRow : {})
+                            ...(isRowSelected ? resultsStyles.selectedRow : {})
                           }}
                         ></td>
                       </tr>
@@ -425,6 +497,8 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                     onClick={() => {
                       setCurrentPage(prev => Math.max(0, prev - 1));
                       setSelectedRowIndex(null); // ページ変更時に選択をクリア
+                      setSelectedCellPosition(null); // ページ変更時にセル選択もクリア
+                      setHoveredRowIndex(null); // ホバー状態もクリア
                     }}
                     disabled={currentPage === 0}
                     style={{
@@ -442,6 +516,8 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
                     onClick={() => {
                       setCurrentPage(prev => Math.min(processedData.totalPages - 1, prev + 1));
                       setSelectedRowIndex(null); // ページ変更時に選択をクリア
+                      setSelectedCellPosition(null); // ページ変更時にセル選択もクリア
+                      setHoveredRowIndex(null); // ホバー状態もクリア
                     }}
                     disabled={currentPage >= processedData.totalPages - 1}
                     style={{

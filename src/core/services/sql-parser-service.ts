@@ -20,13 +20,9 @@ export interface SqlParsingResult {
   readonly warnings: readonly string[];
 }
 
-export interface SqlFormattingOptions {
-  readonly indent: string;
-  readonly uppercase: boolean;
-  readonly linesBetweenQueries: number;
-  readonly maxLineLength: number;
-  readonly preserveComments: boolean;
-}
+// Re-export rawsql-ts options for compatibility
+import { SqlFormatterOptions } from 'rawsql-ts';
+export type SqlFormattingOptions = SqlFormatterOptions;
 
 export interface SqlFormattingResult {
   readonly formattedSql: string;
@@ -36,11 +32,10 @@ export interface SqlFormattingResult {
 
 // Default formatting options for PostgreSQL
 export const defaultPostgreSqlFormattingOptions: SqlFormattingOptions = {
-  indent: '  ', // 2 spaces
-  uppercase: true,
-  linesBetweenQueries: 2,
-  maxLineLength: 100,
-  preserveComments: true
+  preset: 'postgres',
+  keywordCase: 'upper',
+  indentSize: 2,
+  exportComment: true
 };
 
 // Pure function to create SQL parser service

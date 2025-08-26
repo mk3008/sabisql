@@ -8,7 +8,6 @@ import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon } from './icons/VscIcon';
 import { ServersList } from './ServersList';
 import { FileList } from './FileList';
-import { AddServerForm } from './AddServerForm';
 import { ConnectionConfig } from '@core/entities/connection';
 import { apiCall } from '../utils/api';
 
@@ -18,6 +17,9 @@ export interface SidebarProps {
   readonly currentConnection?: ConnectionConfig | null;
   readonly isConnected?: boolean;
   readonly onFileSelect?: (file: { path: string }) => void;
+  readonly onShowAddServerForm?: () => void;
+  readonly onEditServer?: (server: ConnectionConfig) => void;
+  readonly onServerAdded?: () => void;
 }
 
 interface SectionProps {
@@ -171,18 +173,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onDisconnect,
   currentConnection,
   isConnected,
-  onFileSelect
+  onFileSelect,
+  onShowAddServerForm,
+  onEditServer,
+  onServerAdded
 }) => {
   const { theme } = useTheme();
   const [expandedSections, setExpandedSections] = useState<Set<string>>(
     new Set(['servers', 'files']) // Both sections expanded by default
   );
   
-  // State for AddServerForm
-  const [showAddServerForm, setShowAddServerForm] = useState(false);
+  // Remove local AddServerForm state - now handled by parent
   
   // State for FileList refresh trigger
   const [fileListRefreshTrigger, setFileListRefreshTrigger] = useState(0);
+  
+  // State for ServersList refresh trigger
+  const [serverListRefreshTrigger, setServerListRefreshTrigger] = useState(0);
 
   const handleSectionToggle = useCallback((sectionId: string) => {
     setExpandedSections(prev => {
@@ -197,17 +204,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, []);
 
   const handleAddServer = useCallback(() => {
-    setShowAddServerForm(true);
-  }, []);
+    onShowAddServerForm?.();
+  }, [onShowAddServerForm]);
 
-  const handleCloseAddServerForm = useCallback(() => {
-    setShowAddServerForm(false);
-  }, []);
-
+  // Handle server added - trigger refresh
   const handleServerAdded = useCallback(() => {
-    // Refresh servers list by forcing ServersList to reload
-    // The ServersList component will handle its own refresh
-  }, []);
+    setServerListRefreshTrigger(prev => prev + 1);
+    onServerAdded?.(); // Also call parent callback if provided
+  }, [onServerAdded]);
 
   const handleRefreshFiles = useCallback(() => {
     setFileListRefreshTrigger(prev => prev + 1);
@@ -281,7 +285,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {...(onDisconnect && { onDisconnect })}
           {...(currentConnection !== undefined && { currentConnection })}
           {...(isConnected !== undefined && { isConnected })}
-          showAddButton={false} // Hide the old add button
+          onEditServer={onEditServer}
+          refreshTrigger={serverListRefreshTrigger}
+          onServerDeleted={handleServerAdded} // Reuse the same handler
         />
       </Section>
 
@@ -300,12 +306,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         />
       </Section>
 
-      {/* Add Server Form Modal */}
-      <AddServerForm
-        isVisible={showAddServerForm}
-        onClose={handleCloseAddServerForm}
-        onServerAdded={handleServerAdded}
-      />
+      {/* AddServerForm modal now rendered at App level */}
     </div>
   );
 };

@@ -8,7 +8,6 @@ import { useTheme } from '../contexts/ThemeContext';
 import { VscIcon } from './icons/VscIcon';
 import './icons/VscIcon.css';
 import { ConnectionConfig, ConnectionSummary } from '@core/entities/connection';
-import { AddServerForm } from './AddServerForm';
 import { ContextMenu, ContextMenuItem } from './ContextMenu';
 import { apiCall } from '../utils/api';
 
@@ -17,7 +16,9 @@ export interface ServersListProps {
   readonly onDisconnect?: () => void;
   readonly currentConnection?: ConnectionConfig | null;
   readonly isConnected?: boolean;
-  readonly showAddButton?: boolean;
+  readonly onEditServer?: (server: ConnectionConfig) => void;
+  readonly onServerDeleted?: () => void; // Callback to refresh server list after deletion
+  readonly refreshTrigger?: number; // Trigger for external refresh
 }
 
 export const ServersList: React.FC<ServersListProps> = ({
@@ -25,13 +26,13 @@ export const ServersList: React.FC<ServersListProps> = ({
   onDisconnect,
   currentConnection,
   isConnected,
-  showAddButton = true
+  onEditServer,
+  onServerDeleted,
+  refreshTrigger
 }) => {
   const { theme } = useTheme();
   const [servers, setServers] = useState<ConnectionSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [editingServer, setEditingServer] = useState<ConnectionConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
   
   // Context menu state
@@ -74,6 +75,13 @@ export const ServersList: React.FC<ServersListProps> = ({
   useEffect(() => {
     loadServers();
   }, [loadServers]);
+
+  // React to refreshTrigger changes
+  useEffect(() => {
+    if (refreshTrigger !== undefined && refreshTrigger > 0) {
+      loadServers();
+    }
+  }, [refreshTrigger, loadServers]);
 
   const handleServerDoubleClick = useCallback(async (server: ConnectionSummary) => {
     try {
@@ -138,8 +146,7 @@ export const ServersList: React.FC<ServersListProps> = ({
           const result = await apiCall<{success: boolean; connection?: ConnectionConfig; error?: string}>(`/api/connections/${server.id}`);
           
           if (result.success && result.connection) {
-            setEditingServer(result.connection);
-            setShowAddForm(true);
+            onEditServer?.(result.connection);
           } else {
             throw new Error(result.error || 'Failed to get connection details');
           }
@@ -148,19 +155,115 @@ export const ServersList: React.FC<ServersListProps> = ({
         }
         break;
         
+      case 'copy':
+        try {
+          setError(null);
+          
+          // Get full connection details for copying
+          const result = await apiCall<{success: boolean; connection?: ConnectionConfig; error?: string}>(`/api/connections/${server.id}`);
+          
+          if (result.success && result.connection) {
+            const originalConnection = result.connection;
+            
+            // Generate unique name with suffix
+            const generateUniqueName = (baseName: string): string => {
+              const existingNames = servers.map(s => s.name);
+              
+              // Extract base name if it already has a (number) suffix
+              const baseMatch = baseName.match(/^(.+?)\s*\((\d+)\)$/);
+              const actualBaseName = baseMatch ? baseMatch[1].trim() : baseName;
+              
+              // Find all existing names with the same base
+              const existingNumbers: number[] = [];
+              
+              // Check if base name without suffix exists
+              if (existingNames.includes(actualBaseName)) {
+                existingNumbers.push(0); // Reserve 0 for the original name
+              }
+              
+              // Find all existing numbered copies
+              existingNames.forEach(name => {
+                const match = name.match(new RegExp(`^${actualBaseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\((\\d+)\\)$`));
+                if (match) {
+                  existingNumbers.push(parseInt(match[1], 10));
+                }
+              });
+              
+              // Find the next available number starting from 1
+              let counter = 1;
+              while (existingNumbers.includes(counter)) {
+                counter++;
+              }
+              
+              return `${actualBaseName} (${counter})`;
+            };
+            
+            // Create copy with new ID and unique name
+            const copiedConnection: ConnectionConfig = {
+              ...originalConnection,
+              id: `conn_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
+              name: generateUniqueName(originalConnection.name),
+              createdAt: new Date(),
+              lastUsed: new Date()
+            };
+            
+            // Save the copied connection
+            const saveResult = await apiCall<{success: boolean; connectionId?: string; error?: string}>('/api/connections/save', copiedConnection, {
+              method: 'POST'
+            });
+            
+            if (saveResult.success) {
+              // Refresh the server list to show the new copy
+              await loadServers();
+            } else {
+              throw new Error(saveResult.error || 'Failed to copy server');
+            }
+          } else {
+            throw new Error(result.error || 'Failed to get connection details for copying');
+          }
+        } catch (err) {
+          setError((err as Error).message);
+        }
+        break;
+        
+      case 'delete':
+        const confirmDelete = window.confirm(
+          `Are you sure you want to delete the server "${server.name}"?\n\nThis action cannot be undone.`
+        );
+        
+        if (confirmDelete) {
+          try {
+            setError(null);
+            
+            // If deleting the currently connected server, disconnect first
+            if (currentConnection?.id === server.id && isConnected) {
+              onDisconnect?.();
+            }
+            
+            const result = await apiCall<{success: boolean; error?: string}>(`/api/connections/${server.id}`, undefined, {
+              method: 'DELETE'
+            });
+            
+            if (result.success) {
+              // Remove server from local state immediately
+              setServers(prev => prev.filter(s => s.id !== server.id));
+              
+              // Notify parent component to refresh if needed
+              onServerDeleted?.();
+            } else {
+              throw new Error(result.error || 'Failed to delete server');
+            }
+          } catch (err) {
+            setError((err as Error).message);
+          }
+        }
+        break;
+        
       default:
         console.warn(`Unknown context menu action: ${actionId}`);
     }
-  }, [contextMenu.server, onConnect, onDisconnect]);
+  }, [contextMenu.server, onConnect, onDisconnect, onEditServer, currentConnection, isConnected, onServerDeleted, servers, loadServers]);
 
-  const handleCloseAddForm = useCallback(() => {
-    setShowAddForm(false);
-    setEditingServer(null);
-  }, []);
-
-  const handleServerAdded = useCallback(() => {
-    loadServers(); // Refresh server list
-  }, [loadServers]);
 
   // Generate context menu items based on current state
   const getContextMenuItems = useCallback((): ContextMenuItem[] => {
@@ -186,6 +289,17 @@ export const ServersList: React.FC<ServersListProps> = ({
         id: 'edit',
         label: 'Edit',
         icon: 'edit' as const
+      },
+      {
+        id: 'copy',
+        label: 'Copy',
+        icon: 'add' as const
+      },
+      {
+        id: 'delete',
+        label: 'Delete',
+        icon: 'close' as const,
+        danger: true
       }
     ];
   }, [contextMenu.server, currentConnection, isConnected]);
@@ -375,31 +489,6 @@ export const ServersList: React.FC<ServersListProps> = ({
         )}
       </div>
 
-      {/* Add Server Button */}
-      {showAddButton && (
-        <button
-          style={sidebarStyles.addButton}
-          onClick={() => setShowAddForm(true)}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = theme.colors.accent + '10';
-            e.currentTarget.style.color = theme.colors.text;
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = theme.colors.background;
-            e.currentTarget.style.color = theme.colors.textSecondary;
-          }}
-        >
-          Add Server
-        </button>
-      )}
-
-      {/* Add Server Form Modal */}
-      <AddServerForm
-        isVisible={showAddForm}
-        onClose={handleCloseAddForm}
-        onServerAdded={handleServerAdded}
-        editingServer={editingServer}
-      />
 
       {/* Context Menu */}
       <ContextMenu

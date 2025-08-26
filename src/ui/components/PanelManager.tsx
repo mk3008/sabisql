@@ -16,6 +16,7 @@ export interface PanelManagerProps {
   readonly showLeftPanel?: boolean;
   readonly showRightPanel?: boolean;
   readonly onPanelResize?: () => void; // NEW: Callback for panel resize events
+  readonly disablePanels?: boolean; // NEW: Disable panel resizing when modals are open
 }
 
 export const PanelManager: React.FC<PanelManagerProps> = ({
@@ -26,7 +27,8 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
   rightPanelDefaultWidth = 280,
   showLeftPanel = true,
   showRightPanel = false,
-  onPanelResize // NEW: Panel resize callback
+  onPanelResize, // NEW: Panel resize callback
+  disablePanels = false // NEW: Disable panel resizing
 }) => {
   const { theme } = useTheme();
   
@@ -40,7 +42,8 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
       flexDirection: 'row' as const,
       height: '100%',
       width: '100%',
-      overflow: 'hidden'
+      overflow: 'hidden',
+      zIndex: 1 // Explicitly set lower z-index to prevent modal conflicts
     },
     centerPanel: {
       // Following rules: flex: 1 ensures center panel expands to fill space
@@ -50,7 +53,8 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
       display: 'flex',
       flexDirection: 'column' as const,
       overflow: 'hidden',
-      minWidth: 0 // CRITICAL: Allows flex item to shrink below content size
+      minWidth: 0, // CRITICAL: Allows flex item to shrink below content size
+      zIndex: 1 // Explicitly set lower z-index to prevent modal conflicts
     }
   };
 
@@ -67,6 +71,7 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
           onWidthChange={() => {
             onPanelResize?.();
           }} // Panel resize callback
+          disabled={disablePanels} // Pass disabled state
         >
           {leftPanel}
         </ResizablePanel>
@@ -88,6 +93,7 @@ export const PanelManager: React.FC<PanelManagerProps> = ({
           onWidthChange={() => {
             onPanelResize?.();
           }} // Panel resize callback
+          disabled={disablePanels} // Pass disabled state
         >
           {rightPanel}
         </ResizablePanel>

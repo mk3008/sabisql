@@ -6,6 +6,28 @@ import { Command } from 'commander';
 import { startHonoServer } from '@server/index';
 import { configManager } from '@core/config/app-config';
 import { exec } from 'child_process';
+import { existsSync } from 'fs';
+import { resolve } from 'path';
+
+/**
+ * Check if frontend dev server is running
+ */
+async function checkFrontendAvailable(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const http = require('http');
+    const req = http.request({ host, port, method: 'HEAD', timeout: 1000 }, (res: any) => {
+      resolve(res.statusCode === 200);
+    });
+    
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+    
+    req.end();
+  });
+}
 
 /**
  * Open browser on the given URL
@@ -54,6 +76,23 @@ export const serverCommand = new Command('server')
       console.log(`🖥️  Frontend: http://${host}:${frontendPort}`);
       console.log(`📁 Workspace: ${workspace}`);
 
+      // Check if frontend is available (either dist or dev server)
+      const frontendDistPath = resolve('./dist/ui');
+      const hasFrontendDist = existsSync(frontendDistPath);
+      const frontendDevRunning = await checkFrontendAvailable(host, frontendPort);
+      
+      if (!hasFrontendDist && !frontendDevRunning) {
+        console.log('');
+        console.log('⚠️  Frontend not available (neither built nor dev server running).');
+        console.log('   For development: npm run dev:frontend');
+        console.log('   For production: npm run build');
+        console.log('');
+      } else if (frontendDevRunning) {
+        console.log('✅ Frontend dev server detected');
+      } else if (hasFrontendDist) {
+        console.log('✅ Frontend build detected');
+      }
+
       // Start Hono server
       const serverResult = await startHonoServer({
         port,
@@ -64,21 +103,45 @@ export const serverCommand = new Command('server')
 
       // Get the actual port in case it was dynamically assigned
       const actualPort = serverResult.port || port;
-      const webUrl = `http://${host}:${actualPort}/`;
 
       console.log('');
       console.log('🎯 Available endpoints:');
-      console.log(`  • Web Interface: ${webUrl}`);
-      console.log(`  • Health Check: http://${host}:${actualPort}/api/health`);
-      console.log(`  • SQL Files API: http://${host}:${actualPort}/api/sql-files`);
-      console.log(`  • SQL Parser API: http://${host}:${actualPort}/api/sql-parser`);
-      console.log(`  • Query Execution API: http://${host}:${actualPort}/api/query`);
+      
+      if (hasFrontendDist) {
+        console.log(`  • 🌐 Web Interface: http://${host}:${actualPort}/ (built version)`);
+      } else if (frontendDevRunning) {
+        console.log(`  • 🌐 Web Interface: http://${host}:${frontendPort}/ (dev server) ← Main UI`);
+      } else {
+        console.log(`  • 🏠 API Server: http://${host}:${actualPort}/ (API endpoints only)`);
+        console.log(`  • 🌐 For Web Interface, run: npm run dev:frontend → http://${host}:${frontendPort}/`);
+      }
+      
+      console.log(`  • ❤️  Health Check: http://${host}:${actualPort}/api/health`);
+      console.log(`  • 📁 SQL Files API: http://${host}:${actualPort}/api/sql-files`);
+      console.log(`  • 🔍 SQL Parser API: http://${host}:${actualPort}/api/sql-parser`);
+      console.log(`  • ⚡ Query Execution API: http://${host}:${actualPort}/api/query`);
       console.log('');
+      
+      // VSCode port notification guidance
+      if (frontendDevRunning) {
+        console.log('💡 If VSCode shows a port notification:');
+        console.log(`   • Backend API Server (port ${actualPort}) = For developers only`);
+        console.log(`   • Frontend Dev Server (port ${frontendPort}) = Main application ✅`);
+        console.log('');
+      }
 
       // Open browser if requested
       if (options.openBrowser) {
-        console.log('🌐 Opening browser...');
-        openBrowser(webUrl);
+        if (hasFrontendDist) {
+          console.log('🌐 Opening browser (built version)...');
+          openBrowser(`http://${host}:${actualPort}/`);
+        } else if (frontendDevRunning) {
+          console.log('🌐 Opening browser (dev server)...');
+          openBrowser(`http://${host}:${frontendPort}/`);
+        } else {
+          console.log('⚠️  Cannot open browser: Frontend not available.');
+          console.log(`   Run npm run dev:frontend first, then access http://${host}:${frontendPort}/`);
+        }
       }
 
       console.log('🛑 Press Ctrl+C to stop the server');

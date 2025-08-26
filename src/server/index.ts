@@ -93,7 +93,7 @@ app.get('/api/config/server-info', (c) => {
 // Connection management endpoints
 app.post('/api/connections/save',
   validator('json', (value) => {
-    const { host, port, database, user, password } = value;
+    const { host, port, database, user, password, id } = value;
     
     if (!host || typeof host !== 'string') {
       throw new HTTPException(400, { message: 'Database host is required' });
@@ -115,18 +115,37 @@ app.post('/api/connections/save',
       throw new HTTPException(400, { message: 'Database password is required' });
     }
     
+    // Validate ID if provided (for edit mode)
+    if (id !== undefined && (typeof id !== 'string' || id.length === 0)) {
+      throw new HTTPException(400, { message: 'Connection ID must be a non-empty string' });
+    }
+    
     return value;
   }),
   async (c) => {
     try {
-      const { host, port, database, user, password, name, ssl } = await c.req.json();
+      const { host, port, database, user, password, name, ssl, id } = await c.req.json();
       
       // Import credential manager
-      const { saveConnection } = await import('@adapters/security/credential-manager');
+      const { saveConnection, getConnection } = await import('@adapters/security/credential-manager');
+      
+      // Determine if this is an edit (id provided) or new connection
+      const isEdit = !!id;
+      let existingConnection: ConnectionConfig | null = null;
+      
+      console.log(`[CONNECTIONS] ${isEdit ? 'Editing' : 'Creating'} connection${isEdit ? ` with ID: ${id}` : ''}`);
+      
+      if (isEdit) {
+        // Get existing connection to preserve createdAt
+        existingConnection = await getConnection(id);
+        if (!existingConnection) {
+          throw new Error('Connection not found for editing');
+        }
+      }
       
       // Create connection config
       const config: ConnectionConfig = {
-        id: `conn_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
+        id: isEdit ? id : `conn_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
         name: name || `${user}@${host}:${port}/${database}`,
         host,
         port,
@@ -134,7 +153,7 @@ app.post('/api/connections/save',
         user,
         password,
         ssl: ssl || false,
-        createdAt: new Date(),
+        createdAt: isEdit ? existingConnection!.createdAt : new Date(),
         lastUsed: new Date()
       };
       
@@ -212,6 +231,44 @@ app.get('/api/connections/:id', async (c) => {
     return c.json({
       success: false,
       message: 'Failed to get connection',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    }, 500);
+  }
+});
+
+// Delete connection endpoint
+app.delete('/api/connections/:id', async (c) => {
+  try {
+    const connectionId = c.req.param('id');
+    
+    if (!connectionId) {
+      throw new HTTPException(400, { message: 'Connection ID is required' });
+    }
+    
+    // Import credential manager
+    const { deleteConnection } = await import('@adapters/security/credential-manager');
+    
+    const deleted = await deleteConnection(connectionId);
+    
+    if (!deleted) {
+      throw new HTTPException(404, { message: 'Connection not found' });
+    }
+    
+    return c.json({
+      success: true,
+      message: 'Connection deleted successfully'
+    });
+    
+  } catch (error) {
+    console.error('Delete connection error:', error);
+    
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
+    return c.json({
+      success: false,
+      message: 'Failed to delete connection',
       error: error instanceof Error ? error.message : 'Unknown error'
     }, 500);
   }
