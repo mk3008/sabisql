@@ -46,6 +46,23 @@ Essential rules for optimal Monaco Editor performance and configuration best pra
 
 ## State Preservation Patterns
 
+### Undo/Redo History Preservation
+**Why**: Using setValue() destroys undo history which breaks user expectations from text editors. Users expect undo/redo to work across programmatic edits like SQL formatting
+**How**: Use executeEdits() with pushUndoStop() to maintain undo history during programmatic edits
+
+```tsx
+// ❌ Wrong - destroys undo history
+editor.setValue(newValue);
+
+// ✅ Correct - preserves undo history  
+editor.pushUndoStop(); // Create undo boundary before operation
+editor.executeEdits('format-sql', [{
+  range: editor.getModel()!.getFullModelRange(),
+  text: formattedValue
+}]);
+editor.pushUndoStop(); // Create undo boundary after operation
+```
+
 ### Tab Switching without Unmounting
 **Why**: Unmounting Monaco Editor on tab switches destroys valuable user state (cursor position, scroll, undo history)
 **How**: Hide/show with CSS display properties, don't unmount editor instances
@@ -78,6 +95,7 @@ useEffect(() => {
 - **Dark mode flash**: Define theme globally once, apply on mount
 - **State loss on tab switch**: Hide/show with CSS, don't unmount editor  
 - **Missing IntelliSense**: Set language to 'sql', register completion provider
+- **Undo history lost**: Use executeEdits() instead of setValue() for programmatic changes
 - **Layout loops**: Avoid ResizeObserver, use manual layout with proper timing
 - **Memory leaks**: Dispose editor instances on unmount
 
@@ -88,4 +106,5 @@ useEffect(() => {
 - [ ] Smooth scrolling for large files  
 - [ ] Editor state preserved across tabs
 - [ ] IntelliSense shows workspace context
+- [ ] Undo/redo works after programmatic edits (SQL formatting)
 - [ ] No performance degradation during extended use

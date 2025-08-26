@@ -40,7 +40,8 @@
 1. **Theme switching failure** → See `monaco-editor-theme-management.md`
 2. **Layout infinite loops** → See `monaco-editor-layout-sizing.md`  
 3. **Last lines inaccessible** → See `monaco-editor-scroll-range.md`
-4. **Debug logs not showing** → See `monaco-editor-debug-logging.md`
+4. **Undo history lost after programmatic edits** → See `monaco-editor-performance-config.md`
+5. **Debug logs not showing** → See `monaco-editor-debug-logging.md`
 
 ### Integration Essentials
 - **State preservation**: Hide/show with CSS, never unmount

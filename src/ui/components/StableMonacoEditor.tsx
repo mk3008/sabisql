@@ -36,6 +36,7 @@ export interface StableMonacoEditorProps {
 
 export interface StableMonacoEditorRef {
   layout: () => void;
+  triggerFormat: () => Promise<void>;
 }
 
 export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonacoEditorProps>(({
@@ -234,10 +235,61 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
     return initEditor();
   }, []); // Initialize once with no dependencies
 
-  // Expose layout function to parent components
+  // Format function that can be called externally
+  const triggerFormat = useCallback(async (): Promise<void> => {
+    if (!editorRef.current || !onFormat) {
+      return;
+    }
+
+    try {
+      const currentValue = editorRef.current.getValue();
+      const formattedSql = await onFormat(currentValue);
+      
+      // Store cursor position
+      const position = editorRef.current.getPosition();
+      
+      // Update editor content using proper method that maintains undo history
+      const model = editorRef.current.getModel();
+      if (model && formattedSql !== currentValue) {
+        const range = model.getFullModelRange();
+        
+        // Create a proper undo stop before formatting
+        editorRef.current.pushUndoStop();
+        
+        // Apply the formatting edit
+        const editOperation = {
+          range: range,
+          text: formattedSql,
+          forceMoveMarkers: true
+        };
+        
+        editorRef.current.executeEdits('sql-format', [editOperation]);
+        
+        // Create another undo stop after formatting to group the operation
+        editorRef.current.pushUndoStop();
+        
+        // Restore cursor position if possible
+        if (position) {
+          try {
+            editorRef.current.setPosition(position);
+          } catch {
+            // If position is invalid, place cursor at end
+            const lineCount = model.getLineCount();
+            const lastLineLength = model.getLineLength(lineCount);
+            editorRef.current.setPosition({ lineNumber: lineCount, column: lastLineLength + 1 });
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Trigger format error:', error);
+    }
+  }, [onFormat]);
+
+  // Expose layout and format functions to parent components
   useImperativeHandle(ref, () => ({
-    layout: layoutEditor
-  }), [layoutEditor]);
+    layout: layoutEditor,
+    triggerFormat
+  }), [layoutEditor, triggerFormat]);
 
   // Value update (external changes only)
   useEffect(() => {
@@ -245,9 +297,40 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
       const currentValue = editorRef.current.getValue();
       if (currentValue !== value) {
         const position = editorRef.current.getPosition();
-        editorRef.current.setValue(value);
-        if (position) {
-          editorRef.current.setPosition(position);
+        const model = editorRef.current.getModel();
+        
+        if (model) {
+          // Use executeEdits to maintain undo history for external value changes
+          const range = model.getFullModelRange();
+          
+          // Only create undo stop for significant external changes
+          // Skip for formatting-related changes (they handle their own undo stops)
+          const isFormattingChange = value.trim() !== '' && currentValue.trim() !== '' && 
+                                   value.replace(/\s+/g, ' ') === currentValue.replace(/\s+/g, ' ');
+          
+          if (!isFormattingChange) {
+            editorRef.current.pushUndoStop();
+          }
+          
+          const editOperation = {
+            range: range,
+            text: value,
+            forceMoveMarkers: true
+          };
+          
+          editorRef.current.executeEdits('external-value-update', [editOperation]);
+          
+          if (!isFormattingChange) {
+            editorRef.current.pushUndoStop();
+          }
+          
+          if (position) {
+            try {
+              editorRef.current.setPosition(position);
+            } catch {
+              // Position might be invalid after content change
+            }
+          }
         }
       }
     }

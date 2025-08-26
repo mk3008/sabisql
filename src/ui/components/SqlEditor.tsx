@@ -81,26 +81,21 @@ export const SqlEditor = forwardRef<SqlEditorRef, SqlEditorProps>(({
   }, [onExecuteQuery, isExecuting]);
 
   const handleFormat = useCallback(async () => {
-    if (!onFormatQuery || isFormatting) return;
+    if (!onFormatQuery || isFormatting || !editorRef.current) return;
 
     try {
       setIsFormatting(true);
-      const textToFormat = sqlContent;
       
-      if (textToFormat.trim()) {
-        const formattedSql = await onFormatQuery(textToFormat);
-        
-        // Replace entire content
-        setSqlContent(formattedSql);
-        setHasUnsavedChanges(formattedSql !== (value ?? initialValue));
-        onChange?.(formattedSql);
-      }
+      // Use Monaco Editor's triggerFormat method to maintain undo history
+      // This ensures consistent behavior with keyboard shortcuts (Ctrl+Shift+F)
+      await editorRef.current.triggerFormat();
+      
     } catch (error) {
       console.error('Failed to format SQL:', error);
     } finally {
       setIsFormatting(false);
     }
-  }, [onFormatQuery, sqlContent, initialValue, value, onChange, isFormatting]);
+  }, [onFormatQuery, isFormatting]);
 
   const handleSave = useCallback(() => {
     if (onSaveFile) {
