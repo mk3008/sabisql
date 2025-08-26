@@ -58,8 +58,6 @@ const AppContent: React.FC = () => {
   const [showAddServerForm, setShowAddServerForm] = useState(false);
   const [editingServer, setEditingServer] = useState<ConnectionConfig | null>(null);
   
-  // Server list refresh trigger
-  const [serverListRefreshKey, setServerListRefreshKey] = useState(0);
   
   const [appState, setAppState] = useState<AppState>({
     connectionConfig: null,
@@ -128,9 +126,8 @@ const AppContent: React.FC = () => {
   }, []);
 
   const handleServerAdded = useCallback(() => {
-    // Trigger server list refresh by incrementing a refresh key
-    setServerListRefreshKey(prev => prev + 1);
-  }, []);;
+    // Server list will refresh automatically via ServersList component
+  }, []);
 
   // Handle query execution
   const handleExecuteQuery = useCallback(async (sql: string): Promise<QueryResult | null> => {

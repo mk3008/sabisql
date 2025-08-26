@@ -5,7 +5,7 @@
  */
 
 // import { SqlFormatterOptions } from 'rawsql-ts';
-import { SqlFormattingService, FormattingResult } from '../services/sql-formatting-service';
+import { SqlFormattingService } from '../services/sql-formatting-service';
 
 // Legacy interface for compatibility
 interface LegacyFormattingOptions {
@@ -71,11 +71,9 @@ export const createFormatSqlUseCase = (
     }
 
     try {
-      let formatResult: FormattingResult;
-
       // Apply formatting based on input configuration
       // Use database-specific formatting only
-      formatResult = formattingService.formatSqlForDatabase(input.sql, targetDatabase);
+      const formatResult = formattingService.formatSqlForDatabase(input.sql, targetDatabase);
 
       // Handle formatting failure with graceful degradation
       if (!formatResult.success) {

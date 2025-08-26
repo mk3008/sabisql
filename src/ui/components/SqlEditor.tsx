@@ -245,30 +245,6 @@ export const SqlEditor = forwardRef<SqlEditorRef, SqlEditorProps>(({
           }
         />
       </div>
-      
-      {isExecuting && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '14px',
-            fontWeight: 'medium',
-            color: theme.colors.text,
-            zIndex: 10, // Above editor content but below modal/resizer
-            pointerEvents: 'none' // Allow clicks through when not needed
-          }}
-        >
-          <VscIcon name="loading" size={16} className="vsc-icon--loading" style={{ marginRight: '8px' }} />
-          Executing query...
-        </div>
-      )}
     </div>
   );
 });

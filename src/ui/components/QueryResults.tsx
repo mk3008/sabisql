@@ -6,6 +6,19 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 
+// CSS for spinner animation
+if (typeof document !== 'undefined' && !document.getElementById('spinner-styles')) {
+  const style = document.createElement('style');
+  style.id = 'spinner-styles';
+  style.textContent = `
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 export interface QueryResultsProps {
   readonly results: {
     readonly rows: readonly Record<string, unknown>[];
@@ -36,12 +49,24 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   
   const pageSize = 50;
 
-  // Reset selection when results change
+  // Reset selection when results change (optimize to prevent unnecessary resets)
+  const prevResultsRef = React.useRef(results);
   useEffect(() => {
-    setSelectedRowIndex(null);
-    setSelectedCellPosition(null);
-    setHoveredRowIndex(null);
-    setCurrentPage(0);
+    // Only reset if results actually changed structurally, not just reference
+    if (results !== prevResultsRef.current && results !== null) {
+      const prevRows = prevResultsRef.current?.rows;
+      const currentRows = results?.rows;
+      
+      // Reset only if row count changed or first load
+      if (!prevRows || prevRows.length !== currentRows?.length) {
+        setSelectedRowIndex(null);
+        setSelectedCellPosition(null);
+        setHoveredRowIndex(null);
+        setCurrentPage(0);
+      }
+      
+      prevResultsRef.current = results;
+    }
   }, [results]);
 
   // Sort and paginate data
@@ -113,7 +138,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   };
 
   const handleExportCSV = () => {
-    if (!results?.rows || results.rows.length === 0) return;
+    if (!results?.rows || results.rows.length === 0 || isLoading) return;
 
     const columns = results.columns?.length ? results.columns.map(col => col.name) : Object.keys(results.rows[0]);
     const csvContent = [
@@ -140,7 +165,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   };
 
   const handleExportJSON = () => {
-    if (!results?.rows || results.rows.length === 0) return;
+    if (!results?.rows || results.rows.length === 0 || isLoading) return;
 
     const jsonContent = JSON.stringify(results.rows, null, 2);
     const blob = new Blob([jsonContent], { type: 'application/json' });
@@ -152,12 +177,13 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const resultsStyles = {
+  const resultsStyles = useMemo(() => ({
     container: {
       display: 'flex',
       flexDirection: 'column' as const,
       height: '100%',
-      backgroundColor: theme.colors.background
+      backgroundColor: theme.colors.background,
+      transition: 'opacity 0.2s ease-in-out'
     },
     header: {
       display: 'flex',
@@ -314,12 +340,16 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: 'rgba(255, 255, 255, 0.8)',
+      backgroundColor: theme.colors.background + 'CC', // より透明に
+      backdropFilter: 'blur(2px)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       fontSize: theme.typography.fontSize.lg,
-      fontWeight: theme.typography.fontWeight.medium
+      fontWeight: theme.typography.fontWeight.medium,
+      color: theme.colors.text,
+      transition: 'opacity 0.3s ease-in-out',
+      zIndex: 10
     },
     emptyState: {
       display: 'flex',
@@ -330,7 +360,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.lg
     }
-  };
+  }), [theme]);
 
   const formatCellValue = (value: unknown): string => {
     if (value === null) return '(null)';
@@ -347,44 +377,77 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
   return (
     <div style={resultsStyles.container}>
       <div style={resultsStyles.header}>
-        <h2 style={resultsStyles.title}>Query Results</h2>
-        {results && results.rows.length > 0 && (
-          <div style={resultsStyles.actions}>
-            <button onClick={handleExportCSV} style={resultsStyles.button}>
-              Export CSV
-            </button>
-            <button onClick={handleExportJSON} style={resultsStyles.button}>
-              Export JSON
-            </button>
-          </div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: theme.spacing.sm }}>
+          <h2 style={resultsStyles.title}>Query Results</h2>
+          {isLoading && (
+            <div style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '6px',
+              color: theme.colors.accent,
+              fontSize: theme.typography.fontSize.sm 
+            }}>
+              <div style={{
+                width: '12px',
+                height: '12px',
+                border: `2px solid ${theme.colors.accent}`,
+                borderTop: '2px solid transparent',
+                borderRadius: '50%',
+                animation: 'spin 1s linear infinite'
+              }} />
+              Executing...
+            </div>
+          )}
+        </div>
+        <div style={resultsStyles.actions}>
+          <button 
+            onClick={handleExportCSV} 
+            disabled={!results || results.rows.length === 0 || isLoading}
+            style={{
+              ...resultsStyles.button,
+              opacity: (!results || results.rows.length === 0 || isLoading) ? 0.5 : 1,
+              cursor: (!results || results.rows.length === 0 || isLoading) ? 'not-allowed' : 'pointer'
+            }}
+          >
+            Export CSV
+          </button>
+          <button 
+            onClick={handleExportJSON} 
+            disabled={!results || results.rows.length === 0 || isLoading}
+            style={{
+              ...resultsStyles.button,
+              opacity: (!results || results.rows.length === 0 || isLoading) ? 0.5 : 1,
+              cursor: (!results || results.rows.length === 0 || isLoading) ? 'not-allowed' : 'pointer'
+            }}
+          >
+            Export JSON
+          </button>
+        </div>
       </div>
 
       <div style={resultsStyles.content}>
-        {isLoading && (
-          <div style={resultsStyles.loadingOverlay}>
-            ⏳ Executing query...
-          </div>
-        )}
-
-        {!isLoading && !results && (
-          <div style={resultsStyles.emptyState}>
-            <div style={{ fontSize: '3rem', marginBottom: theme.spacing.md }}>📊</div>
-            <div>Execute a query to see results</div>
-          </div>
-        )}
-
-        {!isLoading && results && results.rows.length === 0 && (
-          <div style={resultsStyles.emptyState}>
-            <div style={{ fontSize: '3rem', marginBottom: theme.spacing.md }}>📋</div>
-            <div>No results found</div>
-            <div style={{ fontSize: theme.typography.fontSize.sm, marginTop: theme.spacing.sm }}>
-              Query executed in {results.executionTime}ms
+        {/* メインコンテンツエリア */}
+        <div style={{ 
+          height: '100%'
+        }}>
+          {!results && (
+            <div style={resultsStyles.emptyState}>
+              <div style={{ fontSize: '3rem', marginBottom: theme.spacing.md }}>📊</div>
+              <div>Execute a query to see results</div>
             </div>
-          </div>
-        )}
+          )}
 
-        {!isLoading && results && results.rows.length > 0 && (
+          {results && results.rows.length === 0 && (
+            <div style={resultsStyles.emptyState}>
+              <div style={{ fontSize: '3rem', marginBottom: theme.spacing.md }}>📋</div>
+              <div>No results found</div>
+              <div style={{ fontSize: theme.typography.fontSize.sm, marginTop: theme.spacing.sm }}>
+                Query executed in {results.executionTime}ms
+              </div>
+            </div>
+          )}
+
+          {results && results.rows.length > 0 && (
           <>
             <div style={resultsStyles.tableContainer}>
               <table style={resultsStyles.table}>
@@ -532,20 +595,21 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
               </div>
             )}
           </>
-        )}
+          )}
 
-        {!isLoading && results && (
-          <div style={{
-            padding: theme.spacing.sm,
-            backgroundColor: theme.colors.surface,
-            fontSize: theme.typography.fontSize.sm,
-            color: theme.colors.textSecondary,
-            borderTop: `1px solid ${theme.colors.border}`
-          }}>
-            {results.command && `${results.command} - `}
-            {results.rowCount} rows in {results.executionTime}ms
-          </div>
-        )}
+          {results && (
+            <div style={{
+              padding: theme.spacing.sm,
+              backgroundColor: theme.colors.surface,
+              fontSize: theme.typography.fontSize.sm,
+              color: theme.colors.textSecondary,
+              borderTop: `1px solid ${theme.colors.border}`
+            }}>
+              {results.command && `${results.command} - `}
+              {results.rowCount} rows in {results.executionTime}ms
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

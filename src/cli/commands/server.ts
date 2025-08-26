@@ -8,14 +8,15 @@ import { configManager } from '@core/config/app-config';
 import { exec } from 'child_process';
 import { existsSync } from 'fs';
 import { resolve } from 'path';
+import * as http from 'http';
+import { IncomingMessage } from 'http';
 
 /**
  * Check if frontend dev server is running
  */
 async function checkFrontendAvailable(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
-    const http = require('http');
-    const req = http.request({ host, port, method: 'HEAD', timeout: 1000 }, (res: any) => {
+    const req = http.request({ host, port, method: 'HEAD', timeout: 1000 }, (res: IncomingMessage) => {
       resolve(res.statusCode === 200);
     });
     

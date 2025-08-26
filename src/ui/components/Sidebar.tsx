@@ -285,7 +285,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {...(onDisconnect && { onDisconnect })}
           {...(currentConnection !== undefined && { currentConnection })}
           {...(isConnected !== undefined && { isConnected })}
-          onEditServer={onEditServer}
+          {...(onEditServer && { onEditServer })}
           refreshTrigger={serverListRefreshTrigger}
           onServerDeleted={handleServerAdded} // Reuse the same handler
         />

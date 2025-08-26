@@ -226,7 +226,7 @@ export const ServersList: React.FC<ServersListProps> = ({
         }
         break;
         
-      case 'delete':
+      case 'delete': {
         const confirmDelete = window.confirm(
           `Are you sure you want to delete the server "${server.name}"?\n\nThis action cannot be undone.`
         );
@@ -258,6 +258,7 @@ export const ServersList: React.FC<ServersListProps> = ({
           }
         }
         break;
+      }
         
       default:
         console.warn(`Unknown context menu action: ${actionId}`);

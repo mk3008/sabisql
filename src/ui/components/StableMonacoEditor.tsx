@@ -11,9 +11,13 @@ if (typeof window !== 'undefined' && !window.MonacoEnvironment) {
   window.MonacoEnvironment = {
     getWorkerUrl: function (_moduleId: string, _label: string) {
       // Return empty worker URL to disable workers entirely
+      void _moduleId;
+      void _label;
       return 'data:text/javascript,';
     },
     getWorker: function (_moduleId: string, _label: string) {
+      void _moduleId;
+      void _label;
       // Return minimal no-op worker
       return new Worker('data:text/javascript,self.postMessage({});');
     }
@@ -74,7 +78,7 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
 
     // Add global error handler for Monaco Editor
     const originalConsoleError = console.error;
-    const handleMonacoError = (...args: any[]) => {
+    const handleMonacoError = (...args: unknown[]) => {
       const message = args[0]?.toString() || '';
       if (message.includes('Canceled') || 
           message.includes('monaco-editor') ||
