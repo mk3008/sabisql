@@ -17,6 +17,8 @@ Focus EXCLUSIVELY on React components, hooks, styling, and UI behavior.
 
 ## Rule References
 - React patterns: See `rules/react-best-practices.md`
+- VSCode icons: See `rules/react-vscode-icons.md`
+- Tab management: See `rules/react-tab-management.md`
 - File size management: See `rules/file-size-limits.md` (React components max 300 lines)
 - Monaco Editor integration: See `rules/monaco-editor-rules.md` (overview with specialized sub-files)
 - Import conventions: See `rules/import-conventions.md` for ES6 module requirements

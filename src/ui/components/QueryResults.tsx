@@ -204,13 +204,18 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       gap: theme.spacing.sm
     },
     button: {
-      padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-      backgroundColor: theme.colors.surface,
+      display: 'flex',
+      alignItems: 'center',
+      gap: '4px', // Same as SqlEditor buttons
+      padding: '4px 6px', // Same as SqlEditor buttons  
+      margin: 0,
+      borderRadius: '3px', // Same as SqlEditor buttons
+      backgroundColor: theme.colors.background, // Same as SqlEditor buttons
       color: theme.colors.text,
       border: `1px solid ${theme.colors.border}`,
-      borderRadius: theme.borderRadius.md,
       cursor: 'pointer',
-      fontSize: theme.typography.fontSize.sm,
+      fontSize: '12px', // Same as SqlEditor buttons
+      fontWeight: 'medium', // Same as SqlEditor buttons
       transition: 'all 0.2s ease'
     },
     content: {
@@ -319,7 +324,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
       position: 'relative' as const
     },
     highlightedRowHeader: {
-      boxShadow: `inset -1px 0 0 ${theme.colors.accent}`,
+      boxShadow: `inset 0 -1px 0 ${theme.colors.accent}`,
       fontWeight: theme.typography.fontWeight.semibold
     },
     highlightedColumnHeader: {

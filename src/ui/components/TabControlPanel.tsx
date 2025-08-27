@@ -109,6 +109,11 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
             
             setActiveTabId(existingTab.id);
             setEditorContent(contentToUse);
+            
+            // Ensure selectedFile is synced with the active tab
+            if (onSelectedFileChange && selectedFile !== existingTab.filePath) {
+              onSelectedFileChange(existingTab.filePath);
+            }
           } else {
             // Create new tab
             const newTab: TabData = {
@@ -122,6 +127,11 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
             setTabs(prev => [...prev, newTab]);
             setActiveTabId(newTab.id);
             setEditorContent(content);
+            
+            // Ensure selectedFile is synced with the new tab
+            if (onSelectedFileChange && selectedFile !== newTab.filePath) {
+              onSelectedFileChange(newTab.filePath);
+            }
           }
         } catch (error) {
           console.error('Failed to load file content:', error);
@@ -135,19 +145,25 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
 
   // Get active tab
   const activeTab = tabs.find(tab => tab.id === activeTabId);
+  
 
-  // Handle tab selection with debugging
+  // Handle tab selection
   const handleTabSelect = useCallback((tabId: string) => {
     const tab = tabs.find(t => t.id === tabId);
     if (tab) {
       setActiveTabId(tabId);
       setEditorContent(tab.content);
+      
+      // Update selectedFile immediately to match the tab
+      if (onSelectedFileChange) {
+        onSelectedFileChange(tab.filePath);
+      }
     } else {
       console.warn('Tab not found:', tabId, 'Available tabs:', tabs.map(t => t.id));
     }
-  }, [tabs]);
+  }, [tabs, activeTabId, selectedFile, onSelectedFileChange]);
 
-  // Handle tab close with debugging
+  // Handle tab close
   const handleTabClose = useCallback((tabId: string, event?: React.MouseEvent) => {
     if (event) {
       event.stopPropagation();
@@ -240,21 +256,36 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
     }
   }, [activeTab, activeTabId, editorContent, onSaveFile]);
 
-  // Handle execute query with optional SQL parameter
-  const handleExecuteQuery = useCallback(async (sql?: string) => {
-    if (onExecuteQuery && activeTabId) {
-      // Use provided SQL or fall back to current editor content
-      const sqlToExecute = sql || editorContent;
-      const result = await onExecuteQuery(sqlToExecute);
-      
-      // Store result in the active tab
-      setTabs(prev => prev.map(tab => 
-        tab.id === activeTabId 
-          ? { ...tab, queryResult: result }
-          : tab
-      ));
+  // Handle execute query - Find the correct tab by content matching
+  const handleExecuteQuery = async (sql?: string) => {
+    if (!onExecuteQuery) return;
+    
+    const sqlToExecute = sql || editorContent;
+    const latestTabs = tabsRef.current;
+    
+    // Find the tab that matches the SQL content being executed
+    const matchingTab = latestTabs.find(tab => 
+      sqlToExecute.includes(tab.fileName) || 
+      tab.content.substring(0, 100) === sqlToExecute.substring(0, 100)
+    );
+    
+    // Fallback to activeTabId if content matching fails
+    const targetTab = matchingTab || latestTabs.find(tab => tab.id === activeTabId);
+    
+    if (!targetTab) {
+      console.warn('No target tab found for query execution');
+      return;
     }
-  }, [onExecuteQuery, editorContent, activeTabId]);
+    
+    const result = await onExecuteQuery(sqlToExecute);
+    
+    // Store result in the target tab
+    setTabs(prev => prev.map(tab => 
+      tab.id === targetTab.id 
+        ? { ...tab, queryResult: result }
+        : tab
+    ));
+  };
 
 
   const styles = {

@@ -17,6 +17,8 @@ You are a React development specialist focused on React patterns, TypeScript, an
 
 ## Rule References
 - React patterns: See `rules/react-best-practices.md`
+- VSCode icons: See `rules/react-vscode-icons.md`
+- Tab management: See `rules/react-tab-management.md`
 - File size management: See `rules/file-size-limits.md` (React components max 300 lines)
 - UI component patterns: See `rules/ui-component-patterns.md`
 - Development patterns: See `rules/development-patterns.md`
