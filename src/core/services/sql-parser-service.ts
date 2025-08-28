@@ -167,8 +167,8 @@ export const createSqlParserService = (
       const schemas = collector.collect(simpleQuery);
       
       // Extract column names from schema information
-      schemas.forEach((schema: any) => {
-        if (schema.columns && Array.isArray(schema.columns)) {
+      schemas.forEach((schema: unknown) => {
+        if (schema && typeof schema === 'object' && 'columns' in schema && Array.isArray(schema.columns)) {
           schema.columns.forEach((column: string) => {
             if (column && column !== '*') {
               columns.add(column);
@@ -255,8 +255,8 @@ export const createSqlParserService = (
       const filterConditions: Record<string, Record<string, unknown>> = {};
       
       // Extract column names and create empty filter conditions
-      schemas.forEach((schema: any) => {
-        if (schema.columns && Array.isArray(schema.columns)) {
+      schemas.forEach((schema: unknown) => {
+        if (schema && typeof schema === 'object' && 'columns' in schema && Array.isArray(schema.columns)) {
           schema.columns.forEach((column: string) => {
             if (column && column !== '*' && !filterConditions[column]) {
               // Create empty condition object for each column

@@ -556,7 +556,7 @@ const AppContent: React.FC = () => {
                   onFileContentLoad={handleFileContentLoad}
                   isConnected={appState.isConnected}
                   onSelectedFileChange={handleSelectedFileChange}
-                  injectedSql={injectedSql || undefined}
+                  injectedSql={injectedSql ?? undefined}
                   onInjectSqlProcessed={handleInjectSqlProcessed}
                   onCurrentSqlChange={handleCurrentSqlChange}
                 />

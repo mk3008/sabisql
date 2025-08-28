@@ -5,7 +5,7 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
-import { VscIcon } from './icons/VscIcon';
+import { VscIcon, IconName } from './icons/VscIcon';
 import { apiCall } from '../utils/api';
 
 interface ColumnInfo {
@@ -34,7 +34,7 @@ export interface RightPanelProps {
 
 interface SectionProps {
   readonly title: string;
-  readonly iconName: string;
+  readonly iconName: IconName;
   readonly isExpanded: boolean;
   readonly onToggle: () => void;
   readonly children: React.ReactNode;
@@ -366,7 +366,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       {/* Query Tools Section */}
       <Section
         title="Query Tools"
-        iconName="tools"
+        iconName="settings"
         isExpanded={expandedSections.has('query-tools')}
         onToggle={() => handleSectionToggle('query-tools')}
       >
@@ -506,7 +506,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 disabled={selectedColumns.size === 0 || !isConnected}
                 onMouseEnter={(e) => {
                   if (selectedColumns.size > 0 && isConnected) {
-                    e.currentTarget.style.backgroundColor = theme.colors.primaryDark || theme.colors.primary;
+                    e.currentTarget.style.backgroundColor = theme.colors.primary;
                   }
                 }}
                 onMouseLeave={(e) => {

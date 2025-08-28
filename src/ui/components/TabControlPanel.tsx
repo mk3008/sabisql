@@ -39,7 +39,7 @@ export interface TabControlPanelProps {
   readonly onFileContentLoad?: (filePath: string) => Promise<string>;
   readonly isConnected?: boolean;
   readonly onSelectedFileChange?: (filePath: string | null) => void; // Called when selection should change
-  readonly injectedSql?: string; // SQL to inject into active tab
+  readonly injectedSql?: string | undefined; // SQL to inject into active tab
   readonly onInjectSqlProcessed?: () => void; // Called after injection is processed
   readonly onCurrentSqlChange?: (sql: string) => void; // Called when active tab content changes
 }
