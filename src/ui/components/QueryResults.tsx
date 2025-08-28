@@ -29,6 +29,8 @@ export interface QueryResultsProps {
     }[];
     readonly executionTime: number;
     readonly command?: string;
+    readonly success?: boolean;
+    readonly error?: string;
   } | null;
   readonly isLoading?: boolean;
   readonly maxRowsDisplay?: number;
@@ -442,7 +444,25 @@ export const QueryResults: React.FC<QueryResultsProps> = ({
             </div>
           )}
 
-          {results && results.rows.length === 0 && (
+          {results && results.success === false && results.error && (
+            <div style={resultsStyles.emptyState}>
+              <pre style={{ 
+                margin: 0,
+                padding: theme.spacing.sm,
+                backgroundColor: 'transparent',
+                border: `1px solid ${theme.colors.border}`,
+                borderRadius: theme.borderRadius.sm,
+                color: theme.colors.error,
+                whiteSpace: 'pre-wrap',
+                userSelect: 'text',
+                fontSize: theme.typography.fontSize.sm
+              }}>
+{results.error}
+              </pre>
+            </div>
+          )}
+
+          {results && results.success !== false && results.rows.length === 0 && (
             <div style={resultsStyles.emptyState}>
               <div style={{ fontSize: '3rem', marginBottom: theme.spacing.md }}>📋</div>
               <div>No results found</div>

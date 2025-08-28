@@ -11,7 +11,7 @@
  * 5. Reference original PGlite patterns for guidance
  */
 
-import { SelectQueryParser, SqlFormatter, SelectQuery } from 'rawsql-ts';
+import { SelectQueryParser, SqlFormatter, SelectQuery, SchemaCollector } from 'rawsql-ts';
 
 export interface SqlParsingResult {
   readonly isValid: boolean;
@@ -161,14 +161,26 @@ export const createSqlParserService = (
 
       const columns = new Set<string>();
       
-      // TODO: Implement proper column extraction using rawsql-ts transformers
-      // Current approach: use existing transformers like SelectableColumnCollector
-      // For now, return empty array until proper implementation
-      // const simpleQuery = parseResult.query.toSimpleQuery();
+      // Use rawsql-ts SchemaCollector to get all searchable columns
+      const simpleQuery = parseResult.query.toSimpleQuery();
+      const collector = new SchemaCollector();
+      const schemas = collector.collect(simpleQuery);
+      
+      // Extract column names from schema information
+      schemas.forEach((schema: any) => {
+        if (schema.columns && Array.isArray(schema.columns)) {
+          schema.columns.forEach((column: string) => {
+            if (column && column !== '*') {
+              columns.add(column);
+            }
+          });
+        }
+      });
       
       return Object.freeze(Array.from(columns));
       
-    } catch {
+    } catch (error) {
+      console.warn('Column extraction failed:', error);
       return [];
     }
   };
@@ -223,6 +235,47 @@ export const createSqlParserService = (
         formattedSql: sql,
         success: false,
         errors: [(error as Error).message || 'Failed to process query']
+      };
+    }
+  };
+
+  // Generate JSON filter conditions from SQL query
+  const generateFilterConditions = (sql: string): Record<string, Record<string, unknown>> => {
+    try {
+      const parseResult = parseQuery(sql);
+      if (!parseResult.isValid || !parseResult.query) {
+        return {};
+      }
+
+      // Use rawsql-ts SchemaCollector to get all searchable columns
+      const simpleQuery = parseResult.query.toSimpleQuery();
+      const collector = new SchemaCollector();
+      const schemas = collector.collect(simpleQuery);
+      
+      const filterConditions: Record<string, Record<string, unknown>> = {};
+      
+      // Extract column names and create empty filter conditions
+      schemas.forEach((schema: any) => {
+        if (schema.columns && Array.isArray(schema.columns)) {
+          schema.columns.forEach((column: string) => {
+            if (column && column !== '*' && !filterConditions[column]) {
+              // Create empty condition object for each column
+              filterConditions[column] = {};
+            }
+          });
+        }
+      });
+      
+      return filterConditions;
+      
+    } catch (error) {
+      console.warn('Filter condition generation failed:', error);
+      // Return a default template with common columns if parsing fails
+      return {
+        id: {},
+        name: {},
+        created_at: {},
+        updated_at: {}
       };
     }
   };
@@ -307,6 +360,7 @@ export const createSqlParserService = (
     extractColumnNames,
     hasCteClause,
     convertCteToSimple,
+    generateFilterConditions,
     analyzeQueryComplexity
   });
 };

@@ -99,6 +99,73 @@ useEffect(() => {
 - **Layout loops**: Avoid ResizeObserver, use manual layout with proper timing
 - **Memory leaks**: Dispose editor instances on unmount
 
+## Dynamic Keyboard Command Registration
+
+### Problem: Commands Stop Working After State Changes
+**Why**: Commands registered with empty dependency arrays retain stale closures when React props change
+**How**: Separate editor initialization from command registration to enable prop-dependent command updates
+
+```typescript
+const StableMonacoEditor: React.FC<Props> = ({ onExecute, onSave, onFormat }) => {
+  const [isInitialized, setIsInitialized] = useState(false);
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+
+  // Initialize editor (ONE TIME ONLY)
+  useEffect(() => {
+    if (containerRef.current && !isInitialized) {
+      editorRef.current = monaco.editor.create(containerRef.current, {
+        // ... editor options
+      });
+      setIsInitialized(true);
+    }
+    return () => {
+      if (editorRef.current) {
+        editorRef.current.dispose();
+      }
+    };
+  }, []); // Empty dependency - initialization only
+
+  // Register/update commands dynamically (PROPS-DEPENDENT)
+  useEffect(() => {
+    if (!editorRef.current || !isInitialized) return;
+
+    const editor = editorRef.current;
+    
+    // Register commands that update with prop changes
+    const executeCommand = editor.addCommand(
+      monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+      () => onExecute?.()
+    );
+    
+    const saveCommand = editor.addCommand(
+      monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
+      () => onSave?.()
+    );
+
+    return () => {
+      // Cleanup commands when props change
+      executeCommand?.dispose();
+      saveCommand?.dispose();
+    };
+  }, [onExecute, onSave, onFormat, isInitialized]); // Props dependency
+};
+```
+
+### Parent Component useCallback Requirements
+**Why**: Parent components must pass stable function references that update with current state
+**How**: Include ALL state dependencies in useCallback dependency arrays
+```typescript
+// WRONG - stale closure
+const handleExecute = useCallback(() => {
+  executeQuery(appState.connectionConfig);
+}, [appState.connectionConfig]); // Missing appState.isConnected
+
+// CORRECT - fresh closure
+const handleExecute = useCallback(() => {
+  executeQuery(appState.connectionConfig, appState.isConnected);
+}, [appState]); // Include full state or specific dependencies
+```
+
 ## Performance Testing Validation
 **Why**: Ensure Monaco Editor performance remains acceptable across different usage patterns
 **How**: Verify these performance behaviors
@@ -107,4 +174,5 @@ useEffect(() => {
 - [ ] Editor state preserved across tabs
 - [ ] IntelliSense shows workspace context
 - [ ] Undo/redo works after programmatic edits (SQL formatting)
+- [ ] Keyboard commands work after app state changes (e.g., DB connection established)
 - [ ] No performance degradation during extended use

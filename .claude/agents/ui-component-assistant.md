@@ -23,6 +23,7 @@ Focus EXCLUSIVELY on React components, hooks, styling, and UI behavior.
 - Monaco Editor integration: See `rules/monaco-editor-rules.md` (overview with specialized sub-files)
 - Import conventions: See `rules/import-conventions.md` for ES6 module requirements
 - Development patterns: See `rules/development-patterns.md`
+- CSS layout patterns: See `rules/css-layout-rules.md` for UI component layout
 
 ## Core Responsibilities
 

@@ -39,6 +39,9 @@ export interface TabControlPanelProps {
   readonly onFileContentLoad?: (filePath: string) => Promise<string>;
   readonly isConnected?: boolean;
   readonly onSelectedFileChange?: (filePath: string | null) => void; // Called when selection should change
+  readonly injectedSql?: string; // SQL to inject into active tab
+  readonly onInjectSqlProcessed?: () => void; // Called after injection is processed
+  readonly onCurrentSqlChange?: (sql: string) => void; // Called when active tab content changes
 }
 
 export const TabControlPanel: React.FC<TabControlPanelProps> = ({
@@ -49,7 +52,10 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
   selectedFile,
   onFileContentLoad,
   isConnected = false,
-  onSelectedFileChange
+  onSelectedFileChange,
+  injectedSql,
+  onInjectSqlProcessed,
+  onCurrentSqlChange
 }) => {
   const { theme } = useTheme();
   const [tabs, setTabs] = useState<TabData[]>([]);
@@ -154,6 +160,9 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
       setActiveTabId(tabId);
       setEditorContent(tab.content);
       
+      // Notify parent about current SQL content change
+      onCurrentSqlChange?.(tab.content);
+      
       // Update selectedFile immediately to match the tab
       if (onSelectedFileChange) {
         onSelectedFileChange(tab.filePath);
@@ -161,7 +170,7 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
     } else {
       console.warn('Tab not found:', tabId, 'Available tabs:', tabs.map(t => t.id));
     }
-  }, [tabs, activeTabId, selectedFile, onSelectedFileChange]);
+  }, [tabs, activeTabId, selectedFile, onSelectedFileChange, onCurrentSqlChange]);
 
   // Handle tab close
   const handleTabClose = useCallback((tabId: string, event?: React.MouseEvent) => {
@@ -209,17 +218,51 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
 
   // Handle editor content change
   const handleEditorChange = useCallback((content: string) => {
+    console.log('✏️ EDITOR CHANGE: New content:', JSON.stringify(content));
+    console.log('✏️ EDITOR CHANGE: Content length:', content.length);
+    console.log('✏️ EDITOR CHANGE: Previous editorContent:', JSON.stringify(editorContent));
+    
     setEditorContent(content);
+    
+    // Notify parent about current SQL content change
+    onCurrentSqlChange?.(content);
     
     // Mark tab as modified if content changed
     if (activeTab && content !== activeTab.content) {
+      console.log('✏️ EDITOR CHANGE: Marking tab as modified');
       setTabs(prev => prev.map(tab => 
         tab.id === activeTabId 
           ? { ...tab, content, modified: true }
           : tab
       ));
+    } else {
+      console.log('✏️ EDITOR CHANGE: Tab not marked as modified', { hasActiveTab: !!activeTab, contentSame: activeTab?.content === content });
     }
-  }, [activeTab, activeTabId]);
+  }, [activeTab, activeTabId, onCurrentSqlChange, editorContent]);
+
+  // Handle SQL injection from right panel
+  useEffect(() => {
+    if (injectedSql && activeTabId) {
+      // Add the SQL to the end of current editor content with proper spacing
+      const currentContent = editorContent.trim();
+      const separator = currentContent ? '\n\n' : '';
+      const newContent = `${currentContent}${separator}-- Generated query\n${injectedSql}`;
+      
+      setEditorContent(newContent);
+      
+      // Mark tab as modified
+      setTabs(prev => prev.map(tab => 
+        tab.id === activeTabId 
+          ? { ...tab, content: newContent, modified: true }
+          : tab
+      ));
+
+      // Notify parent that injection was processed
+      if (onInjectSqlProcessed) {
+        onInjectSqlProcessed();
+      }
+    }
+  }, [injectedSql, activeTabId, editorContent, onInjectSqlProcessed]);
 
   // Handle editor height changes with debounce to prevent infinite loops
   const handleEditorHeightChange = useCallback((height: number) => {
@@ -240,28 +283,96 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
 
   // Handle save
   const handleSave = useCallback(async () => {
+    console.log('🔄 HandleSave called:', { activeTab: activeTab?.filePath, hasOnSaveFile: !!onSaveFile, stateContentLength: editorContent.length });
+    
     if (activeTab && onSaveFile) {
       try {
-        await onSaveFile(activeTab.filePath, editorContent);
+        // Get current content directly from Monaco Editor to avoid state timing issues
+        const currentContent = sqlEditorRef.current?.getValue() || editorContent;
+        console.log('📝 Current content from editor:', JSON.stringify(currentContent));
+        console.log('📝 Content length from editor:', currentContent.length);
+        
+        await onSaveFile(activeTab.filePath, currentContent);
         
         // Update tab content and mark as saved
         setTabs(prev => prev.map(tab => 
           tab.id === activeTabId 
-            ? { ...tab, content: editorContent, modified: false }
+            ? { ...tab, content: currentContent, modified: false }
             : tab
         ));
+        
+        // Also update the state to keep it in sync
+        setEditorContent(currentContent);
+        
+        console.log('✅ Tab updated after save');
       } catch (error) {
-        console.error('Failed to save file:', error);
+        console.error('❌ Failed to save file:', error);
       }
+    } else {
+      console.log('⚠️ Save skipped:', { hasActiveTab: !!activeTab, hasOnSaveFile: !!onSaveFile });
     }
   }, [activeTab, activeTabId, editorContent, onSaveFile]);
 
+  // Add Ctrl+S keyboard shortcut
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Only handle Ctrl+S, let other shortcuts pass through
+      if (event.ctrlKey && event.key === 's' && !event.shiftKey && !event.altKey) {
+        console.log('⌨️ Ctrl+S detected, calling handleSave');
+        event.preventDefault();
+        event.stopPropagation();
+        handleSave();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handleSave]);
+
   // Handle execute query - Find the correct tab by content matching
   const handleExecuteQuery = async (sql?: string) => {
-    if (!onExecuteQuery) return;
+    if (!onExecuteQuery) {
+      console.log('🚀 EXECUTE: onExecuteQuery not available');
+      return;
+    }
     
     const sqlToExecute = sql || editorContent;
     const latestTabs = tabsRef.current;
+    
+    if (!isConnected) {
+      console.log('🚀 EXECUTE: Database not connected, showing error message');
+      console.log('🚀 EXECUTE: isConnected prop value:', isConnected, typeof isConnected);
+      // Show error message to user
+      const errorMessage = 'ERROR: No database connection\nSTATE: isConnected=false';
+      
+      // Create a mock error result to display in the results area
+      const errorResult = {
+        success: false,
+        error: errorMessage,
+        rows: [],
+        rowCount: 0,
+        columns: [],
+        executionTime: 0,
+        command: sqlToExecute
+      };
+      
+      // Update the target tab with error result if we can find it
+      const targetTab = latestTabs.find(tab => tab.id === activeTabId);
+      if (targetTab) {
+        setTabs(prev => prev.map(tab => 
+          tab.id === targetTab.id 
+            ? { ...tab, queryResult: errorResult }
+            : tab
+        ));
+      }
+      return;
+    }
+    console.log('🚀 EXECUTE: Starting query execution');
+    console.log('🚀 EXECUTE: SQL from parameter:', sql ? JSON.stringify(sql) : 'undefined');
+    console.log('🚀 EXECUTE: SQL to execute:', JSON.stringify(sqlToExecute));
+    console.log('🚀 EXECUTE: SQL length:', sqlToExecute.length);
     
     // Find the tab that matches the SQL content being executed
     const matchingTab = latestTabs.find(tab => 
@@ -271,6 +382,8 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
     
     // Fallback to activeTabId if content matching fails
     const targetTab = matchingTab || latestTabs.find(tab => tab.id === activeTabId);
+    
+    console.log('🚀 EXECUTE: Target tab:', targetTab?.fileName || 'none found');
     
     if (!targetTab) {
       console.warn('No target tab found for query execution');
@@ -444,7 +557,7 @@ export const TabControlPanel: React.FC<TabControlPanelProps> = ({
                 initialValue={editorContent}
                 value={editorContent}
                 onChange={handleEditorChange}
-                {...(isConnected && { onExecuteQuery: (sql: string) => handleExecuteQuery(sql) })}
+                onExecuteQuery={(sql: string) => handleExecuteQuery(sql)}
                 {...(onFormatQuery ? { onFormatQuery } : {})}
                 onSaveFile={handleSave}
                 isExecuting={isExecuting}

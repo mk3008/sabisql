@@ -37,6 +37,10 @@ if (!data) {
 **Why**: Large files become unmaintainable and inefficient for AI processing
 **How**: Extract utilities first, then custom hooks, then sub-components as size grows
 
+## Cross-Component State Synchronization
+**Why**: React state sync issues are common in complex applications
+**How**: See `rules/react-best-practices.md` for comprehensive debugging strategy including prop flow tracing, useCallback dependency checking, and state change impact testing
+
 ## Core Patterns
 
 ```typescript

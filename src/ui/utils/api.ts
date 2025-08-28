@@ -134,8 +134,13 @@ export async function apiCall<T = unknown>(
     requestOptions.body = JSON.stringify(data);
   }
   
+  console.log('🌐 API Call Details:', { url, method: requestOptions.method, data, hasBody: !!requestOptions.body });
+  
   const response = await fetchWithRetry(url, requestOptions, retryOptions);
+  console.log('📡 Response Status:', response.status, response.statusText);
+  
   const result = await safeJsonParse(response);
+  console.log('📋 Parsed Response:', result);
   
   // Handle application-level errors
   if (result && typeof result === 'object' && 'success' in result && result.success === false) {

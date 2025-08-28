@@ -27,6 +27,7 @@ export interface SqlEditorProps {
 
 export interface SqlEditorRef {
   layout: () => void;
+  getValue: () => string;
 }
 
 interface EditorAction {
@@ -55,10 +56,11 @@ export const SqlEditor = forwardRef<SqlEditorRef, SqlEditorProps>(({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const editorRef = useRef<StableMonacoEditorRef>(null);
 
-  // Expose layout function to parent
+  // Expose layout and getValue functions to parent
   useImperativeHandle(ref, () => ({
-    layout: () => editorRef.current?.layout()
-  }), []);
+    layout: () => editorRef.current?.layout(),
+    getValue: () => editorRef.current?.getValue() || sqlContent
+  }), [sqlContent]);
 
   // Update content when external value changes
   useEffect(() => {

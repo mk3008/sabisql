@@ -51,23 +51,36 @@ Analyze user requests and automatically invoke the correct specialized agent:
 - "Pure function needs optimization"
 
 ### 2. Monaco Editor Issues (→ monaco-editor-agent)
-**Keywords**: "Monaco", "editor", "SQL highlighting", "layout", "scroll", "theme switching", "IntelliSense"
+**Keywords**: "Monaco", "editor", "SQL highlighting", "layout", "scroll", "theme switching", "IntelliSense", "keyboard commands", "Ctrl+Enter"
 **File patterns**: `src/ui/components/StableMonacoEditor.tsx`, Monaco configuration files
 **Examples**:
 - "Monaco Editor layout not responding to resize"
 - "SQL syntax highlighting broken"
 - "Monaco Editor scroll issues in small containers"
 - "Theme switching not working in Monaco"
+- "Ctrl+Enter not working in Monaco Editor"
+- "Monaco keyboard commands not registering"
 
-### 3. React Component Issues (→ ui-component-assistant)  
-**Keywords**: "component", "styling", "UI", "React", "hook", "rendering", "display"
-**File patterns**: `src/ui/components/`, `src/ui/hooks/`, `src/ui/context/`, CSS files
+### 3. React Architecture & Patterns (→ react-development-agent)
+**Keywords**: "React", "hook", "context", "state management", "useCallback", "useEffect", "dependencies", "component architecture", "prop drilling"
+**File patterns**: Complex React patterns, multiple components, cross-component state
+**Examples**:
+- "React hook dependencies incorrect" 
+- "State not syncing between components"
+- "useCallback stale closure issue"
+- "Context provider not updating properly"
+- "Complex React pattern implementation"
+
+### 4. Simple UI Components (→ ui-component-assistant)
+**Keywords**: "component", "styling", "UI", "button", "rendering", "display", "layout", "CSS"
+**File patterns**: `src/ui/components/` single files, styling, simple UI fixes
 **Examples**:
 - "Button is not displaying correctly"
 - "Component needs better responsive design"
-- "React hook dependencies incorrect"
+- "Simple styling fix needed"
+- "Individual component behavior"
 
-### 4. Integration Issues (→ integration-assistant)
+### 5. Integration Issues (→ integration-assistant)
 **Keywords**: "Context", "DI", "adapter", "connection", "data flow", "layer", "binding", "API integration"
 **File patterns**: `src/api/`, `src/core/di/`, `src/adapters/`, `src/ui/context/`, `src/ui/providers/`
 **Examples**:
@@ -76,7 +89,7 @@ Analyze user requests and automatically invoke the correct specialized agent:
 - "Data not flowing between layers"
 - "API routes not connecting to services"
 
-### 5. Testing & Quality Issues (→ e2e-test-agent, playwright-export-agent)
+### 6. Testing & Quality Issues (→ e2e-test-agent, playwright-export-agent)
 **Keywords**: "test", "E2E", "regression", "Playwright", "recording", "codegen", "UI validation"
 **File patterns**: `tests/`, `playwright.config.js`, test specs
 **Examples**:
@@ -85,8 +98,15 @@ Analyze user requests and automatically invoke the correct specialized agent:
 - "Test UI behavior changes"
 - "Validate regression scenarios"
 
-### 6. Multi-Scope Issues
+### 7. Multi-Scope Issues
 If the issue spans multiple areas, delegate in this order:
+
+#### Monaco + React Integration Issues:
+- **Primary**: monaco-editor-agent (for Monaco-specific problems)
+- **Secondary**: react-development-agent (for React hook dependencies, state sync)
+- **Example**: "DB connection changes break Ctrl+Enter in Monaco" → monaco-editor-agent + react-development-agent
+
+#### General Multi-Layer Issues:
 1. **integration-assistant** (for cross-layer coordination)
 2. **playwright-export-agent** (for recording/generating tests if UI changes)
 3. **e2e-test-agent** (for test implementation after changes)

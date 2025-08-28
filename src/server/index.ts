@@ -34,6 +34,20 @@ const queryExecutionService = createQueryExecutionService();
 // Create Hono app
 const app = new Hono();
 
+// Log all incoming requests
+app.use('*', async (c, next) => {
+  console.log(`🌐 INCOMING: ${c.req.method} ${c.req.url}`);
+  if (c.req.method !== 'GET') {
+    try {
+      const bodyText = await c.req.text();
+      console.log(`🌐 BODY:`, bodyText);
+    } catch (error) {
+      console.log(`🌐 BODY: Unable to read body`, error);
+    }
+  }
+  await next();
+});
+
 // Global middleware
 // logger()を条件付きで無効化 - console.logの問題を回避
 const isDevelopment = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV;
@@ -499,6 +513,41 @@ app.post('/api/sql-parser/format',
   }
 );
 
+// Generate JSON filter conditions endpoint
+app.post('/api/sql-parser/generate-filter-conditions',
+  validator('json', (value) => {
+    const { sql } = value;
+    
+    if (!sql || typeof sql !== 'string' || sql.trim().length === 0) {
+      throw new HTTPException(400, { message: 'SQL query is required and must be non-empty' });
+    }
+    
+    return { sql: sql.trim() };
+  }),
+  async (c) => {
+    try {
+      const { sql } = c.req.valid('json');
+      
+      const filterConditions = sqlParserService.generateFilterConditions(sql);
+      
+      return c.json({
+        success: true,
+        filterConditions,
+        sql: sql.trim()
+      });
+      
+    } catch (error) {
+      console.error('Filter condition generation error:', error);
+      
+      return c.json({
+        success: false,
+        message: 'Failed to generate filter conditions',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
+    }
+  }
+);
+
 // SQL file operations endpoints
 app.get('/api/sql-files', async (c) => {
   try {
@@ -781,6 +830,9 @@ app.get('/api/sql-files/:filename', async (c) => {
     
     // Read file content
     const content = await fs.readFile(filePath, 'utf-8');
+    console.log('📖 SERVER READ: Reading file', filename);
+    console.log('📖 SERVER READ: Content from disk:', JSON.stringify(content)); 
+    console.log('📖 SERVER READ: Content length:', content.length);
     
     // Ensure corresponding JSON metadata file exists
     const jsonFileName = filename.replace('.sql', '.json');
@@ -842,10 +894,15 @@ app.put('/api/sql-files/:filename/content',
     try {
       const filename = c.req.param('filename');
       const { content } = c.req.valid('json');
+      console.log('🌍 SERVER SAVE: Saving file', filename);
+      console.log('🌍 SERVER SAVE: Content being saved:', JSON.stringify(content));
+      console.log('🌍 SERVER SAVE: Content length:', content.length);
+      
       const fs = await import('fs/promises');
       const path = await import('path');
       
       const workspaceDir = path.join(process.cwd(), 'workspace');
+      console.log('📁 Server: Workspace directory:', workspaceDir);
       
       // Ensure workspace directory exists
       try {
@@ -855,9 +912,11 @@ app.put('/api/sql-files/:filename/content',
       }
       
       const filePath = path.join(workspaceDir, filename);
+      console.log('📝 Server: Writing to file:', filePath);
       
       // Write file content
       await fs.writeFile(filePath, content, 'utf-8');
+      console.log('✅ Server: File written successfully');
       
       // Create/update corresponding JSON metadata file
       const jsonFileName = filename.replace('.sql', '.json');
@@ -884,6 +943,7 @@ app.put('/api/sql-files/:filename/content',
         await fs.writeFile(jsonFilePath, JSON.stringify(metadata, null, 2), 'utf-8');
       }
       
+      console.log('🎉 Server: Save operation completed successfully');
       return c.json({ 
         success: true,
         message: 'File saved successfully',
@@ -892,7 +952,7 @@ app.put('/api/sql-files/:filename/content',
       });
       
     } catch (error) {
-      console.error('Failed to save SQL file:', error);
+      console.error('❌ Server: Failed to save SQL file:', error);
       
       if (error instanceof HTTPException) {
         throw error;
@@ -901,6 +961,90 @@ app.put('/api/sql-files/:filename/content',
       return c.json({
         success: false,
         message: 'Failed to save SQL file',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
+    }
+  }
+);
+
+// Update JSON metadata file (for filter conditions)
+app.put('/api/sql-files/:filename/metadata',
+  validator('json', (value) => {
+    if (typeof value !== 'object' || value === null) {
+      throw new HTTPException(400, { message: 'Metadata must be an object' });
+    }
+    
+    return value;
+  }),
+  async (c) => {
+    try {
+      const filename = c.req.param('filename');
+      const metadata = c.req.valid('json');
+      const fs = await import('fs/promises');
+      const path = await import('path');
+      
+      const workspaceDir = path.join(process.cwd(), 'workspace');
+      
+      // Ensure workspace directory exists
+      try {
+        await fs.mkdir(workspaceDir, { recursive: true });
+      } catch {
+        // Directory already exists
+      }
+      
+      // Convert .sql filename to .json filename
+      const jsonFileName = filename.endsWith('.sql') 
+        ? filename.replace('.sql', '.json') 
+        : filename.endsWith('.json') 
+          ? filename 
+          : `${filename}.json`;
+      
+      const jsonFilePath = path.join(workspaceDir, jsonFileName);
+      
+      let existingMetadata;
+      try {
+        const existingJson = await fs.readFile(jsonFilePath, 'utf-8');
+        existingMetadata = JSON.parse(existingJson);
+      } catch {
+        // JSON file doesn't exist, create new metadata structure
+        existingMetadata = {
+          fileName: filename,
+          createdAt: new Date().toISOString(),
+          lastModified: new Date().toISOString(),
+          version: 1,
+          description: '',
+          tags: [],
+          executionHistory: []
+        };
+      }
+      
+      // Merge the new metadata with existing, preserving structure
+      const updatedMetadata = {
+        ...existingMetadata,
+        ...metadata,
+        lastModified: new Date().toISOString()
+      };
+      
+      // Write updated metadata to JSON file
+      await fs.writeFile(jsonFilePath, JSON.stringify(updatedMetadata, null, 2), 'utf-8');
+      
+      return c.json({ 
+        success: true,
+        message: 'Metadata updated successfully',
+        filename: jsonFileName,
+        metadata: updatedMetadata
+      });
+      
+    } catch (error) {
+      console.error('Failed to update metadata:', error);
+      
+      if (error instanceof HTTPException) {
+        throw error;
+      }
+      
+      return c.json({
+        success: false,
+        message: 'Failed to update metadata',
         error: error instanceof Error ? error.message : 'Unknown error'
       }, 500);
     }

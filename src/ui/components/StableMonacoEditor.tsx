@@ -37,6 +37,7 @@ export interface StableMonacoEditorProps {
 export interface StableMonacoEditorRef {
   layout: () => void;
   triggerFormat: () => Promise<void>;
+  getValue: () => string;
 }
 
 export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonacoEditorProps>(({
@@ -105,6 +106,8 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
     window.addEventListener('unhandledrejection', handleUnhandledRejection);
 
     const initEditor = () => {
+      console.log('🔄 Monaco: Initializing editor, onExecute available:', !!onExecute);
+      
       // Monaco configuration following rules/monaco-editor-layout-sizing.md
       const editor = monaco.editor.create(containerRef.current!, {
         value: valueRef.current,
@@ -147,67 +150,7 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
         }
       });
 
-      // Keyboard shortcuts
-      if (onExecute) {
-        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-          const currentValue = editor.getValue();
-          onExecute(currentValue.trim());
-        });
-      }
-
-      if (onSave) {
-        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-          onSave();
-        });
-      }
-
-      // CTRL+Shift+F for formatting
-      if (onFormat) {
-        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, async () => {
-          try {
-            const currentValue = editor.getValue();
-            const formattedSql = await onFormat(currentValue);
-            
-            // Store cursor position
-            const position = editor.getPosition();
-            
-            // Update editor content using proper method that triggers change events
-            const model = editor.getModel();
-            if (model && formattedSql !== currentValue) {
-              const range = model.getFullModelRange();
-              
-              // Create a proper undo stop before formatting
-              editor.pushUndoStop();
-              
-              // Apply the formatting edit
-              const editOperation = {
-                range: range,
-                text: formattedSql,
-                forceMoveMarkers: true
-              };
-              
-              editor.executeEdits('sql-format', [editOperation]);
-              
-              // Create another undo stop after formatting to group the operation
-              editor.pushUndoStop();
-              
-              // Restore cursor position if possible
-              if (position) {
-                try {
-                  editor.setPosition(position);
-                } catch {
-                  // If position is invalid, place cursor at end
-                  const lineCount = model.getLineCount();
-                  const lastLineLength = model.getLineLength(lineCount);
-                  editor.setPosition({ lineNumber: lineCount, column: lastLineLength + 1 });
-                }
-              }
-            }
-          } catch (error) {
-            console.error('Format shortcut error:', error);
-          }
-        });
-      }
+      // Note: Keyboard shortcuts are now managed dynamically in a separate useEffect
 
       // Initial layout
       layoutEditor();
@@ -234,6 +177,127 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
 
     return initEditor();
   }, []); // Initialize once with no dependencies
+
+  // Manage keyboard commands dynamically when props change
+  useEffect(() => {
+    if (!editorRef.current || !isInitialized) return;
+
+    const editor = editorRef.current;
+    const commandDisposables: monaco.IDisposable[] = [];
+
+    // Register Ctrl+Enter command
+    if (onExecute) {
+      console.log('🔄 Monaco: Re-registering Ctrl+Enter command, onExecute available:', !!onExecute);
+      const commandId = editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
+        console.log('⚡ Ctrl+Enter detected in Monaco Editor (dynamic)');
+        console.log('⚡ onExecute still available:', !!onExecute);
+        const currentValue = editor.getValue();
+        console.log('⚡ Executing query:', JSON.stringify(currentValue.trim()));
+        onExecute(currentValue.trim());
+      });
+      console.log('🔄 Monaco: Dynamic command registered with ID:', commandId);
+      
+      if (commandId) {
+        // Store disposable to clean up later
+        const disposable = {
+          dispose: () => {
+            try {
+              // Monaco Editor doesn't provide a direct way to remove commands
+              // but we can overwrite with a no-op command
+              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {});
+            } catch (error) {
+              console.warn('Failed to dispose command:', error);
+            }
+          }
+        };
+        commandDisposables.push(disposable);
+      }
+    } else {
+      console.log('🔄 Monaco: onExecute not available, removing Ctrl+Enter command');
+    }
+
+    // Register Ctrl+S command
+    if (onSave) {
+      const commandId = editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+        onSave();
+      });
+      
+      if (commandId) {
+        const disposable = {
+          dispose: () => {
+            try {
+              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {});
+            } catch (error) {
+              console.warn('Failed to dispose save command:', error);
+            }
+          }
+        };
+        commandDisposables.push(disposable);
+      }
+    }
+
+    // Register Ctrl+Shift+F command
+    if (onFormat) {
+      const commandId = editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, async () => {
+        try {
+          const currentValue = editor.getValue();
+          const formattedSql = await onFormat(currentValue);
+          
+          const position = editor.getPosition();
+          const model = editor.getModel();
+          if (model && formattedSql !== currentValue) {
+            const range = model.getFullModelRange();
+            editor.pushUndoStop();
+            
+            const editOperation = {
+              range: range,
+              text: formattedSql,
+              forceMoveMarkers: true
+            };
+            
+            editor.executeEdits('sql-format', [editOperation]);
+            editor.pushUndoStop();
+            
+            if (position) {
+              try {
+                editor.setPosition(position);
+              } catch {
+                const lineCount = model.getLineCount();
+                const lastLineLength = model.getLineLength(lineCount);
+                editor.setPosition({ lineNumber: lineCount, column: lastLineLength + 1 });
+              }
+            }
+          }
+        } catch (error) {
+          console.error('Format shortcut error:', error);
+        }
+      });
+      
+      if (commandId) {
+        const disposable = {
+          dispose: () => {
+            try {
+              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () => {});
+            } catch (error) {
+              console.warn('Failed to dispose format command:', error);
+            }
+          }
+        };
+        commandDisposables.push(disposable);
+      }
+    }
+
+    // Cleanup function
+    return () => {
+      commandDisposables.forEach(disposable => {
+        try {
+          disposable.dispose();
+        } catch (error) {
+          console.warn('Failed to dispose command:', error);
+        }
+      });
+    };
+  }, [onExecute, onSave, onFormat, isInitialized]);
 
   // Format function that can be called externally
   const triggerFormat = useCallback(async (): Promise<void> => {
@@ -288,7 +352,8 @@ export const StableMonacoEditor = forwardRef<StableMonacoEditorRef, StableMonaco
   // Expose layout and format functions to parent components
   useImperativeHandle(ref, () => ({
     layout: layoutEditor,
-    triggerFormat
+    triggerFormat,
+    getValue: () => editorRef.current?.getValue() || ''
   }), [layoutEditor, triggerFormat]);
 
   // Value update (external changes only)

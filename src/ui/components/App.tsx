@@ -8,7 +8,7 @@ import { VscIcon } from './icons/VscIcon';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { TabControlPanel } from './TabControlPanel';
 import { Sidebar } from './Sidebar';
-import { QueryHistoryPanel } from './QueryHistoryPanel';
+import { RightPanel } from './QueryHistoryPanel';
 import { PanelManager } from './PanelManager';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -28,16 +28,6 @@ interface QueryResult {
   readonly command?: string;
 }
 
-interface QueryHistoryItem {
-  readonly id: string;
-  readonly sql: string;
-  readonly executedAt: Date;
-  readonly duration: number;
-  readonly rowCount?: number;
-  readonly success: boolean;
-  readonly error?: string;
-}
-
 interface AppState {
   readonly connectionConfig: ConnectionConfig | null;
   readonly isConnected: boolean;
@@ -45,7 +35,6 @@ interface AppState {
   readonly queryResults: unknown;
   readonly isExecuting: boolean;
   readonly error: string | null;
-  readonly queryHistory: readonly QueryHistoryItem[];
 }
 
 const AppContent: React.FC = () => {
@@ -65,9 +54,13 @@ const AppContent: React.FC = () => {
     currentSql: '-- Welcome to SabiSQL Editor\n-- Connect to PostgreSQL and start writing queries\n\nSELECT version();',
     queryResults: null, // Keep for compatibility but no longer used
     isExecuting: false,
-    error: null,
-    queryHistory: []
+    error: null
   });
+
+  // New state for right panel integration
+  const [lastQueryResult, setLastQueryResult] = useState<QueryResult | null>(null);
+  const [injectedSql, setInjectedSql] = useState<string | null>(null);
+  const [currentSql, setCurrentSql] = useState<string>('');
 
   // Handle connection configuration
   const handleConnect = useCallback(async (config: ConnectionConfig) => {
@@ -162,42 +155,29 @@ const AppContent: React.FC = () => {
 
       if (result.success) {
         console.log('Query executed successfully:', result);
-        const historyItem: QueryHistoryItem = {
-          id: `query_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
-          sql,
-          executedAt: new Date(),
-          duration,
-          rowCount: result.rowCount,
-          success: true
-        };
-
-        setAppState(prev => ({
-          ...prev,
-          isExecuting: false,
-          queryHistory: [historyItem, ...prev.queryHistory].slice(0, 50) // Keep last 50 queries
-        }));
-
-        // Return the result for tab-specific storage
-        return {
+        
+        const queryResult = {
           rows: result.rows,
           rowCount: result.rowCount,
           columns: result.columns,
           executionTime: duration,
           ...(result.command && { command: result.command })
         };
-      } else {
-        const historyItem: QueryHistoryItem = {
-          id: `query_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
-          sql,
-          executedAt: new Date(),
-          duration,
-          success: false,
-          error: result.error || 'Query execution failed'
-        };
+
+        // Store result for right panel
+        setLastQueryResult(queryResult);
 
         setAppState(prev => ({
           ...prev,
-          queryHistory: [historyItem, ...prev.queryHistory].slice(0, 50)
+          isExecuting: false
+        }));
+
+        // Return the result for tab-specific storage
+        return queryResult;
+      } else {
+        setAppState(prev => ({
+          ...prev,
+          isExecuting: false
         }));
 
         throw new Error(result.error || 'Query execution failed');
@@ -213,7 +193,7 @@ const AppContent: React.FC = () => {
       }));
       return null;
     }
-  }, [appState.connectionConfig, appState.isConnected]);
+  }, [appState]);
 
   // Database-specific SQL formatting using rawsql-ts
   const handleFormatQuery = useCallback(async (sql: string): Promise<string> => {
@@ -257,14 +237,19 @@ const AppContent: React.FC = () => {
     setAppState(prev => ({ ...prev, error: null }));
   }, []);
 
-  // Handle query selection from history
-  const handleQuerySelect = useCallback((sql: string) => {
-    setAppState(prev => ({ ...prev, currentSql: sql }));
+  // Handle query injection from right panel (Generate button)
+  const handleRightPanelExecuteQuery = useCallback((sql: string) => {
+    setInjectedSql(sql);
   }, []);
 
-  // Clear query history
-  const handleClearHistory = useCallback(() => {
-    setAppState(prev => ({ ...prev, queryHistory: [] }));
+  // Handle injection processed
+  const handleInjectSqlProcessed = useCallback(() => {
+    setInjectedSql(null);
+  }, []);
+
+  // Handle current SQL content change from active tab
+  const handleCurrentSqlChange = useCallback((sql: string) => {
+    setCurrentSql(sql);
   }, []);
 
   // Handle file selection from sidebar with smart trigger
@@ -291,16 +276,23 @@ const AppContent: React.FC = () => {
   // Load file content
   const handleFileContentLoad = useCallback(async (filePath: string): Promise<string> => {
     try {
+      console.log('📖 LOAD: Starting load for:', filePath);
+      
       const fileName = filePath.split('/').pop() || '';
       const result = await apiCall<{success: boolean; content?: string; error?: string}>(`/api/sql-files/${encodeURIComponent(fileName)}`);
       
+      console.log('📖 LOAD: API Response:', result);
+      
       if (result.success) {
-        return result.content || '';
+        const content = result.content || '';
+        console.log('📖 LOAD: Content loaded:', JSON.stringify(content));
+        console.log('📖 LOAD: Content length:', content.length);
+        return content;
       } else {
         throw new Error(result.error || 'Failed to load file');
       }
     } catch (error) {
-      console.error('Error loading file:', error);
+      console.error('❌ LOAD: Error loading file:', error);
       throw error;
     }
   }, []);
@@ -308,6 +300,10 @@ const AppContent: React.FC = () => {
   // Handle file save
   const handleFileSave = useCallback(async (filePath: string, content: string) => {
     try {
+      console.log('💾 SAVE: Starting save for:', filePath);
+      console.log('💾 SAVE: Content being saved:', JSON.stringify(content));
+      console.log('💾 SAVE: Content length:', content.length);
+      
       const fileName = filePath.split('/').pop() || '';
       const result = await apiCall<{success: boolean; error?: string}>(`/api/sql-files/${encodeURIComponent(fileName)}/content`, {
         content
@@ -315,11 +311,14 @@ const AppContent: React.FC = () => {
         method: 'PUT'
       });
       
+      console.log('📋 SAVE: API Response:', result);
+      
       if (!result.success) {
         throw new Error(result.error || 'Failed to save file');
       }
+      console.log('✅ SAVE: File saved successfully:', fileName);
     } catch (error) {
-      console.error('Error saving file:', error);
+      console.error('❌ SAVE: Error saving file:', error);
       throw error;
     }
   }, []);
@@ -557,6 +556,9 @@ const AppContent: React.FC = () => {
                   onFileContentLoad={handleFileContentLoad}
                   isConnected={appState.isConnected}
                   onSelectedFileChange={handleSelectedFileChange}
+                  injectedSql={injectedSql || undefined}
+                  onInjectSqlProcessed={handleInjectSqlProcessed}
+                  onCurrentSqlChange={handleCurrentSqlChange}
                 />
               </div>
 
@@ -575,10 +577,12 @@ const AppContent: React.FC = () => {
             </div>
           }
           rightPanel={
-            <QueryHistoryPanel
-              history={appState.queryHistory}
-              onQuerySelect={handleQuerySelect}
-              onClearHistory={handleClearHistory}
+            <RightPanel
+              activeTabFile={selectedFile}
+              lastQueryResult={lastQueryResult}
+              onExecuteQuery={handleRightPanelExecuteQuery}
+              isConnected={appState.isConnected}
+              currentSql={currentSql}
             />
           }
           leftPanelDefaultWidth={280}
