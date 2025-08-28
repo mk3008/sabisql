@@ -34,6 +34,7 @@ export const ServersList: React.FC<ServersListProps> = ({
   const [servers, setServers] = useState<ConnectionSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [connectingServerId, setConnectingServerId] = useState<string | null>(null);
   
   // Context menu state
   const [contextMenu, setContextMenu] = useState<{
@@ -86,6 +87,7 @@ export const ServersList: React.FC<ServersListProps> = ({
   const handleServerDoubleClick = useCallback(async (server: ConnectionSummary) => {
     try {
       setError(null);
+      setConnectingServerId(server.id);
       
       // Get connection with credentials
       const result = await apiCall<{success: boolean; connection?: ConnectionConfig; error?: string}>(`/api/connections/${server.id}`);
@@ -97,6 +99,8 @@ export const ServersList: React.FC<ServersListProps> = ({
       }
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setConnectingServerId(null);
     }
   }, [onConnect]);
 
@@ -444,6 +448,7 @@ export const ServersList: React.FC<ServersListProps> = ({
         ) : (
           servers.map(server => {
             const isActive = currentConnection?.id === server.id && isConnected;
+            const isConnecting = connectingServerId === server.id;
             
             return (
               <div
@@ -469,11 +474,25 @@ export const ServersList: React.FC<ServersListProps> = ({
                 }}
               >
                 <div style={sidebarStyles.statusIcon}>
-                  <VscIcon 
-                    name={isActive ? "check" : "database"} 
-                    size={16} 
-                    className={isActive ? "vsc-icon--success" : "vsc-icon"}
-                  />
+                  {isConnecting ? (
+                    <VscIcon 
+                      name="loading" 
+                      size={16} 
+                      className="vsc-icon--loading"
+                    />
+                  ) : isActive ? (
+                    <VscIcon 
+                      name="check" 
+                      size={16} 
+                      className="vsc-icon--success"
+                    />
+                  ) : (
+                    <VscIcon 
+                      name="database" 
+                      size={16} 
+                      className="vsc-icon"
+                    />
+                  )}
                 </div>
                 
                 <div style={sidebarStyles.serverInfo}>

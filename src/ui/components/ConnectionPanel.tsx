@@ -250,10 +250,14 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
           ...panelStyles.connectionStatus,
           ...(isConnected ? panelStyles.connectedStatus : panelStyles.disconnectedStatus)
         }}>
-          {isConnected ? (
+          {isConnecting ? (
             <>
-              <VscIcon name="check" size={16} className="vsc-icon--success" style={{ marginRight: '4px' }} />
-              Connected
+              <VscIcon name="loading" size={16} className="vsc-icon--loading" style={{ marginRight: '4px' }} />
+              接続中
+            </>
+          ) : isConnected ? (
+            <>
+              ✅ 接続済み
               {connectionConfig && (
                 <div style={{ fontSize: theme.typography.fontSize.xs, marginTop: theme.spacing.xs }}>
                   {connectionConfig.database}@{connectionConfig.host}:{connectionConfig.port}
@@ -262,8 +266,7 @@ export const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
             </>
           ) : (
             <>
-              <VscIcon name="close" size={16} className="vsc-icon" style={{ marginRight: '4px' }} />
-              Disconnected
+              🛢️ 未接続
             </>
           )}
         </div>
